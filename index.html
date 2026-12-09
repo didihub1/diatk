@@ -1,0 +1,3022 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>[d] DiaTask</title>
+  <meta name="description" content="DiaTask — Planificador minimalista tipo terminal con tareas, calendario time-blocking, notas y hábitos." />
+  <meta name="theme-color" content="#0D1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #0D1117;
+      --panel: #161B22;
+      --panel-2: #1C2128;
+      --accent: #34C48A;
+      --accent-dim: rgba(52, 196, 138, 0.16);
+      --headers: #58A6FF;
+      --text: #E6EDF3;
+      --muted: #747D88;
+      --border: #21262D;
+      --cal-line: rgba(116, 125, 136, 0.14);
+      --warn: #D29922;
+      --over: #FF7B72;
+      --cyan: #56D4DD;
+      --hover: rgba(230, 237, 243, 0.05);
+      --selected: rgba(52, 196, 138, 0.12);
+    }
+
+    html.light {
+      --bg: #F6F8FA;
+      --panel: #FFFFFF;
+      --panel-2: #F0F3F6;
+      --accent: #1A7F37;
+      --accent-dim: rgba(26, 127, 55, 0.12);
+      --headers: #0969DA;
+      --text: #1F2328;
+      --muted: #656D76;
+      --border: #D0D7DE;
+      --cal-line: rgba(31, 35, 40, 0.09);
+      --warn: #9A6700;
+      --over: #CF222E;
+      --cyan: #0B7285;
+      --hover: rgba(31, 35, 40, 0.04);
+      --selected: rgba(26, 127, 55, 0.10);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .bg-app { background-color: var(--bg); }
+    .bg-panel { background-color: var(--panel); }
+    .bg-panel-2 { background-color: var(--panel-2); }
+    .text-app { color: var(--text); }
+    .text-muted { color: var(--muted); }
+    .text-accent { color: var(--accent); }
+    .text-headers { color: var(--headers); }
+    .text-warn { color: var(--warn); }
+    .text-over { color: var(--over); }
+    .text-cyan { color: var(--cyan); }
+    .border-app { border-color: var(--border); }
+
+    /* Scrollbars discretas */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* Inputs y selects en modo oscuro/claro */
+    input, select, textarea {
+      background-color: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* Botón de navegación lateral */
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s ease;
+    }
+    .nav-item:hover { background: var(--hover); }
+    .nav-item.active { background: var(--selected); color: var(--accent); }
+
+    /* Fila de tarea estilo init.Tasks */
+    .task-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .task-row:hover { background: var(--hover); }
+    .task-row.selected { background: var(--selected); }
+
+    /* Editor de texto enriquecido */
+    .rich-editor {
+      min-height: 150px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background-color: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      outline: none;
+      overflow-y: auto;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .rich-editor:focus { border-color: var(--accent); }
+    .rich-editor:empty:before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .rich-editor h3 { font-size: 15px; font-weight: 700; color: var(--headers); margin: 4px 0; }
+    .rich-editor code { background: var(--bg); padding: 1px 4px; border-radius: 4px; color: var(--cyan); }
+    .rich-editor mark { background: rgba(210, 153, 34, 0.35); color: var(--text); padding: 0 2px; border-radius: 3px; }
+
+    /* Grilla horaria minimalista */
+    .cal-hour-row {
+      height: 48px;
+      border-bottom: 1px solid var(--cal-line);
+    }
+    .cal-block {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 11px;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      z-index: 10;
+      transition: box-shadow 0.12s ease;
+    }
+    .cal-block:hover { box-shadow: 0 0 0 1px var(--accent); z-index: 20; }
+    .cal-block.selected { box-shadow: 0 0 0 2px var(--accent); z-index: 25; }
+    .resize-handle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 7px;
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .resize-handle:after {
+      content: '';
+      width: 24px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: 0.35;
+    }
+
+    /* Drop target highlight */
+    .drop-over {
+      outline: 1px dashed var(--accent);
+      background-color: var(--accent-dim) !important;
+    }
+
+    /* Pie chart de proyecto */
+    .proj-pie {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body class="bg-app text-app flex flex-col h-full w-full overflow-hidden">
+
+  <!-- CONTENEDOR PRINCIPAL DE LA APP -->
+  <div id="app-shell" class="flex flex-1 h-full w-full overflow-hidden relative">
+
+    <!-- BACKDROP MÓVIL PARA SIDEBAR -->
+    <div id="mobile-backdrop" data-act="close-sidebar" class="hidden fixed inset-0 bg-black/60 z-30 lg:hidden"></div>
+
+    <!-- SIDEBAR IZQUIERDO -->
+    <aside id="left-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[252px] shrink-0 bg-panel border-r border-app flex flex-col h-full transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Cabecera Sidebar -->
+      <div class="h-11 px-3 border-b border-app flex items-center justify-between shrink-0">
+        <button data-act="nav" data-view="today" class="flex items-center gap-2 font-bold text-sm tracking-tight hover:opacity-90">
+          <span class="text-accent">[d]</span>
+          <span>DiaTask</span>
+        </button>
+        <div class="flex items-center gap-1">
+          <button data-act="open-search" title="Buscar (Ctrl+K)" class="p-1.5 rounded-md hover:bg-white/5 text-muted hover:text-app">⌕</button>
+          <button data-act="close-sidebar" class="lg:hidden p-1.5 rounded-md hover:bg-white/5 text-muted">✕</button>
+        </div>
+      </div>
+
+      <!-- Lista de navegación -->
+      <div id="sidebar-nav" class="flex-1 overflow-y-auto px-2 py-2 space-y-0.5"></div>
+
+      <!-- Pie del Sidebar -->
+      <div class="p-2 border-t border-app flex items-center justify-between gap-1 shrink-0 text-xs">
+        <button data-act="open-sync-modal" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-white/5 text-muted hover:text-app">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <span>Sync</span>
+        </button>
+        <button data-act="toggle-theme" id="theme-btn" class="px-2.5 py-1.5 rounded-md hover:bg-white/5 text-muted hover:text-app" title="Cambiar tema">
+          ☀ Claro
+        </button>
+      </div>
+    </aside>
+
+    <!-- COLUMNA CENTRAL -->
+    <div class="flex-1 flex flex-col h-full min-w-0 bg-app relative">
+      <!-- Barra superior -->
+      <header class="h-11 px-3 border-b border-app bg-panel/70 backdrop-blur flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button data-act="open-sidebar" class="lg:hidden p-1.5 rounded-md hover:bg-white/5 text-muted hover:text-app text-base leading-none" aria-label="Menú">☰</button>
+          <div id="topbar-title" class="font-semibold text-sm truncate flex items-center gap-2"></div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <div id="topbar-extra" class="flex items-center gap-1"></div>
+          <button data-act="open-search" title="Buscar (Ctrl+K)" class="px-2 py-1 rounded-md hover:bg-white/5 text-muted hover:text-app text-xs">⌕</button>
+          <button data-act="toggle-right-panel" id="right-panel-toggle-btn" title="Panel derecho" class="px-2 py-1 rounded-md hover:bg-white/5 text-muted hover:text-app text-sm">◫</button>
+        </div>
+      </header>
+
+      <!-- Banner portapapeles (Ctrl+C / Copiar) -->
+      <div id="clipboard-banner" class="hidden px-3 py-1.5 bg-panel-2 border-b border-app text-xs flex items-center justify-between gap-2 shrink-0">
+        <div id="clipboard-text" class="truncate text-accent"></div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-muted hidden sm:inline">Ctrl+V o clic en un día</span>
+          <button data-act="clear-clipboard" class="px-2 py-0.5 rounded border border-app hover:bg-white/5 text-muted">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- Área principal de contenido -->
+      <main id="main-content" class="flex-1 overflow-y-auto min-h-0"></main>
+
+      <!-- BARRA INFERIOR DE CAPTURA RÁPIDA -->
+      <div id="quick-add-wrap" class="border-t border-app bg-panel/95 backdrop-blur px-2.5 py-2 shrink-0">
+        <div class="max-w-[860px] mx-auto">
+          <!-- Opciones desplegables al enfocar -->
+          <div id="qa-expanded" class="hidden pb-2 space-y-2">
+            <!-- Selector de tipo (botones cómodos: Tarea, Evento, Nota) -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-act="qa-type" data-type="task" class="qa-type-btn px-3 py-1.5 rounded-md text-xs font-medium border border-app">✓ Tarea</button>
+              <button type="button" data-act="qa-type" data-type="event" class="qa-type-btn px-3 py-1.5 rounded-md text-xs font-medium border border-app">◷ Evento</button>
+              <button type="button" data-act="qa-type" data-type="note" class="qa-type-btn px-3 py-1.5 rounded-md text-xs font-medium border border-app">✎ Nota</button>
+              <div id="qa-nlp-chips" class="flex items-center gap-1 flex-wrap ml-1"></div>
+            </div>
+            <!-- Controles rápidos -->
+            <div class="flex items-center gap-1.5 flex-wrap text-xs">
+              <select id="qa-schedule" class="px-2 py-1 rounded-md">
+                <option value="today">Hoy</option>
+                <option value="inbox">Inbox</option>
+                <option value="planned">Fecha...</option>
+                <option value="anytime">Cuando sea</option>
+                <option value="someday">Algún día</option>
+              </select>
+              <input id="qa-date" type="date" class="px-2 py-1 rounded-md" title="Fecha" />
+              <input id="qa-time" type="time" class="px-2 py-1 rounded-md" title="Hora" />
+              <input id="qa-deadline" type="date" class="px-2 py-1 rounded-md" title="Fecha límite (deadline)" />
+              <select id="qa-project" class="px-2 py-1 rounded-md"></select>
+              <select id="qa-priority" class="px-2 py-1 rounded-md">
+                <option value="none">Prioridad</option>
+                <option value="high">!!! Alta</option>
+                <option value="medium">!! Media</option>
+                <option value="low">! Baja</option>
+              </select>
+              <input id="qa-tags" type="text" placeholder="#tags" class="px-2 py-1 rounded-md w-28" />
+            </div>
+          </div>
+
+          <!-- Línea principal de entrada -->
+          <div class="flex items-center gap-2 bg-panel-2 border border-app rounded-lg px-2.5 py-1.5 focus-within:border-[var(--accent)]">
+            <span class="text-accent font-bold select-none">&gt;</span>
+            <input id="qa-input" type="text" autocomplete="off" placeholder="add to today..." class="flex-1 bg-transparent border-0 p-0 text-[13px] text-app placeholder:text-muted focus:ring-0" />
+            <button type="button" data-act="qa-submit" class="px-3 py-1 rounded-md font-bold text-sm" style="background: var(--accent-dim); color: var(--accent);">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL LATERAL DERECHO (OCULTO POR DEFECTO) -->
+    <aside id="right-panel" class="hidden w-[330px] shrink-0 bg-panel border-l border-app flex-col h-full overflow-hidden">
+      <div class="h-11 px-2 border-b border-app flex items-center justify-between gap-1 shrink-0">
+        <div class="flex items-center gap-1 overflow-x-auto">
+          <button data-act="right-tab" data-tab="tasks" class="rtab-btn px-2 py-1 rounded text-xs">Tareas</button>
+          <button data-act="right-tab" data-tab="day" class="rtab-btn px-2 py-1 rounded text-xs">Día</button>
+          <button data-act="right-tab" data-tab="3days" class="rtab-btn px-2 py-1 rounded text-xs">3 Días</button>
+          <button data-act="right-tab" data-tab="detail" class="rtab-btn px-2 py-1 rounded text-xs">Detalle</button>
+        </div>
+        <button data-act="toggle-right-panel" class="p-1 rounded hover:bg-white/5 text-muted hover:text-app">✕</button>
+      </div>
+      <div id="right-panel-body" class="flex-1 overflow-y-auto p-3 min-h-0"></div>
+    </aside>
+  </div>
+
+  <!-- MODAL DETALLE PANTALLA COMPLETA (MÓVIL) -->
+  <div id="mobile-detail-modal" class="hidden fixed inset-0 z-50 bg-app flex-col h-full w-full">
+    <div class="h-11 px-3 border-b border-app bg-panel flex items-center justify-between shrink-0">
+      <button data-act="close-mobile-detail" class="flex items-center gap-1.5 text-sm text-accent">
+        <span>←</span>
+        <span>Atrás</span>
+      </button>
+      <span id="mobile-detail-title" class="font-semibold text-xs text-muted">Detalle</span>
+      <button data-act="close-mobile-detail" class="text-xs px-2 py-1 rounded bg-panel-2 border border-app">Listo</button>
+    </div>
+    <div id="mobile-detail-body" class="flex-1 overflow-y-auto p-3"></div>
+  </div>
+
+  <!-- MENÚ CONTEXTUAL (CLIC DERECHO / PULSACIÓN LARGA) -->
+  <div id="context-menu" class="hidden fixed z-50 w-48 bg-panel border border-app rounded-lg shadow-2xl py-1 text-xs"></div>
+
+  <!-- MODAL BUSCADOR GLOBAL (CTRL+K) -->
+  <div id="search-modal" class="hidden fixed inset-0 z-50 bg-black/60 items-start justify-center pt-16 px-3">
+    <div class="w-full max-w-lg bg-panel border border-app rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
+      <div class="p-2.5 border-b border-app flex items-center gap-2">
+        <span class="text-accent">⌕</span>
+        <input id="search-input" type="text" placeholder="Buscar tareas, eventos, notas o #tag..." class="flex-1 bg-transparent border-0 p-1 text-sm" />
+        <button data-act="close-search" class="px-2 py-1 text-xs text-muted hover:text-app">ESC</button>
+      </div>
+      <div id="search-results" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CREAR / EDITAR PROYECTO -->
+  <div id="project-modal" class="hidden fixed inset-0 z-50 bg-black/60 items-center justify-center p-3">
+    <div class="w-full max-w-sm bg-panel border border-app rounded-xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="project-modal-title" class="font-semibold text-sm">Nuevo proyecto</h3>
+        <button data-act="close-project-modal" class="text-muted hover:text-app">✕</button>
+      </div>
+      <input type="hidden" id="pm-id" />
+      <div class="space-y-2">
+        <div>
+          <label class="block text-xs text-muted mb-1">Nombre</label>
+          <input id="pm-name" type="text" placeholder="Ej. Trabajo, Personal..." class="w-full px-2.5 py-1.5 rounded-md" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-muted mb-1">Icono</label>
+            <input id="pm-icon" type="text" value="📁" class="w-full px-2.5 py-1.5 rounded-md" />
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Color</label>
+            <input id="pm-color" type="color" value="#58A6FF" class="w-full h-8 rounded-md p-0.5 cursor-pointer" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs pt-1 cursor-pointer">
+          <input id="pm-private" type="checkbox" class="rounded" />
+          <span>🔒 Ocultar de "Todas las tareas" (privado)</span>
+        </label>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-app">
+        <button data-act="close-project-modal" class="px-3 py-1.5 rounded-md text-xs border border-app hover:bg-white/5">Cancelar</button>
+        <button data-act="save-project" class="px-3 py-1.5 rounded-md text-xs font-semibold" style="background: var(--accent); color: #0D1117;">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SYNC FIREBASE + RESPALDO JSON -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-black/60 items-center justify-center p-3">
+    <div class="w-full max-w-md bg-panel border border-app rounded-xl p-4 space-y-3 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-sm">Sincronización & Respaldo</h3>
+        <button data-act="close-sync-modal" class="text-muted hover:text-app">✕</button>
+      </div>
+      <div id="sync-status-box" class="p-2.5 rounded-lg bg-panel-2 border border-app text-xs space-y-1">
+        <div id="sync-status-text" class="font-medium">Modo local (sin Firebase)</div>
+        <div id="sync-user-email" class="text-muted hidden"></div>
+      </div>
+      <div class="space-y-1.5">
+        <label class="block text-xs text-muted">Configuración Firebase (JSON de firebaseConfig)</label>
+        <textarea id="fb-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full p-2 rounded-md text-xs"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button data-act="connect-firebase" class="px-3 py-1.5 rounded-md text-xs font-semibold" style="background: var(--accent); color: #0D1117;">Conectar Firebase</button>
+          <button id="fb-login-btn" data-act="firebase-login" class="hidden px-3 py-1.5 rounded-md text-xs border border-app hover:bg-white/5">Iniciar sesión Google</button>
+          <button id="fb-logout-btn" data-act="firebase-logout" class="hidden px-3 py-1.5 rounded-md text-xs border border-app text-over hover:bg-white/5">Cerrar sesión</button>
+        </div>
+      </div>
+      <div class="pt-2 border-t border-app space-y-2">
+        <div class="text-xs text-muted">Respaldo manual (JSON)</div>
+        <div class="flex items-center gap-2">
+          <button data-act="export-json" class="px-3 py-1.5 rounded-md text-xs border border-app hover:bg-white/5">⬇ Exportar JSON</button>
+          <label class="px-3 py-1.5 rounded-md text-xs border border-app hover:bg-white/5 cursor-pointer">
+            ⬆ Importar JSON
+            <input id="import-json-input" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-lg bg-panel border border-app text-xs text-accent shadow-xl"></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. UTILIDADES SEGURAS (STORAGE, FECHAS, HTML, HISTORIAL)
+    // =========================================================================
+    const STORAGE_KEY = 'diatask_v3_data';
+    const FB_CONFIG_KEY = 'diatask_fb_config';
+    let memoryStore = {};
+
+    const safeStorage = {
+      get(key) {
+        try { return window.localStorage.getItem(key); }
+        catch (e) { return memoryStore[key] || null; }
+      },
+      set(key, val) {
+        try { window.localStorage.setItem(key, val); }
+        catch (e) { memoryStore[key] = val; }
+      }
+    };
+
+    function uid(prefix) {
+      return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+    function toDateStr(d) {
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
+    function parseDateStr(str) {
+      if (!str) return new Date();
+      const parts = str.split('-').map(Number);
+      return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    }
+
+    function getTodayStr() { return toDateStr(new Date()); }
+
+    function addDays(dateStr, days) {
+      const d = parseDateStr(dateStr);
+      d.setDate(d.getDate() + days);
+      return toDateStr(d);
+    }
+
+    function diffDays(aStr, bStr) {
+      const a = parseDateStr(aStr);
+      const b = parseDateStr(bStr);
+      return Math.round((a - b) / 86400000);
+    }
+
+    function getWeekStart(dateStr) {
+      const d = parseDateStr(dateStr);
+      const day = d.getDay();
+      const diff = (day === 0 ? -6 : 1 - day);
+      d.setDate(d.getDate() + diff);
+      return toDateStr(d);
+    }
+
+    function getWeekNumber(dateStr) {
+      const d = parseDateStr(dateStr);
+      const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const dayNum = target.getUTCDay() || 7;
+      target.setUTCDate(target.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
+      return Math.ceil((((target - yearStart) / 86400000) + 1) / 7);
+    }
+
+    const DAYS_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '';
+      const d = parseDateStr(dateStr);
+      return DAYS_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function stripHtml(html) {
+      if (!html) return '';
+      return String(html)
+        .replace(/<(br|\/p|\/div|\/li|\/h[1-6])[^>]*>/gi, ' ')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function timeToMinutes(t) {
+      if (!t || !t.includes(':')) return 0;
+      const [h, m] = t.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function minutesToTime(mins) {
+      const clamped = Math.max(0, Math.min(23 * 60 + 45, mins));
+      const h = Math.floor(clamped / 60);
+      const m = clamped % 60;
+      return pad2(h) + ':' + pad2(m);
+    }
+
+    function isMobile() { return window.innerWidth < 768; }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL Y DATOS DEMO
+    // =========================================================================
+    function createDemoData() {
+      const today = getTodayStr();
+      const yesterday = addDays(today, -1);
+      const twoDaysAgo = addDays(today, -2);
+      const tomorrow = addDays(today, 1);
+      const in3Days = addDays(today, 3);
+      const weekStart = getWeekStart(today);
+
+      return {
+        theme: 'dark',
+        projects: [
+          { id: 'p_rec', name: 'Recordar', icon: '💡', color: '#34C48A', isPrivate: false, order: 0 },
+          { id: 'p_work', name: 'Trabajo', icon: '💼', color: '#58A6FF', isPrivate: false, order: 1 },
+          { id: 'p_priv', name: 'Finanzas', icon: '🔒', color: '#D29922', isPrivate: true, order: 2 }
+        ],
+        tasks: [
+          {
+            id: 't_1', title: 'Revisar entrega de diseño', schedule: 'planned',
+            date: today, time: '10:00', duration: 90, deadline: twoDaysAgo,
+            priority: 'high', projectId: 'p_work', tags: ['trabajo', 'urgente'],
+            subtasks: [
+              { id: 'st_1', text: 'Validar paleta de colores', done: true },
+              { id: 'st_2', text: 'Enviar feedback final', done: false }
+            ],
+            note: '<div>Enfocar en contraste y velocidad en móvil.</div>',
+            image: '', done: false, order: 0, color: '#58A6FF'
+          },
+          {
+            id: 't_2', title: 'Comprar filtro melita v60', schedule: 'planned',
+            date: yesterday, time: '', duration: 60, deadline: '',
+            priority: 'none', projectId: 'p_rec', tags: ['comprar'],
+            subtasks: [], note: '', image: '', done: false, order: 1, color: '#34C48A'
+          },
+          {
+            id: 't_3', title: 'Preparar bloque de estudio', schedule: 'planned',
+            date: today, time: '15:00', duration: 60, deadline: '',
+            priority: 'medium', projectId: 'p_work', tags: ['estudio'],
+            subtasks: [], note: '', image: '', done: false, order: 2, color: '#34C48A'
+          },
+          {
+            id: 't_4', title: 'Llamar al dentista', schedule: 'planned',
+            date: today, time: '', duration: 30, deadline: '',
+            priority: 'low', projectId: 'p_rec', tags: ['personal'],
+            subtasks: [], note: '', image: '', done: false, order: 3, color: '#34C48A'
+          },
+          {
+            id: 't_5', title: 'Planificar sprint semanal', schedule: 'planned',
+            date: tomorrow, time: '11:00', duration: 60, deadline: '',
+            priority: 'medium', projectId: 'p_work', tags: ['trabajo'],
+            subtasks: [], note: '', image: '', done: false, order: 4, color: '#58A6FF'
+          },
+          {
+            id: 't_6', title: 'Ordenar escritorio', schedule: 'anytime',
+            date: '', time: '', duration: 45, deadline: '',
+            priority: 'none', projectId: 'p_rec', tags: ['casa'],
+            subtasks: [], note: '', image: '', done: false, order: 5, color: '#34C48A'
+          },
+          {
+            id: 't_7', title: 'Aprender Rust algún día', schedule: 'someday',
+            date: '', time: '', duration: 60, deadline: '',
+            priority: 'none', projectId: '', tags: ['estudio'],
+            subtasks: [], note: '', image: '', done: false, order: 6, color: '#34C48A'
+          },
+          {
+            id: 't_8', title: 'Revisar inversión mensual', schedule: 'planned',
+            date: in3Days, time: '', duration: 45, deadline: '',
+            priority: 'medium', projectId: 'p_priv', tags: ['finanzas'],
+            subtasks: [], note: '<div>Nota privada de balance mensual.</div>',
+            image: '', done: false, order: 7, color: '#D29922'
+          },
+          {
+            id: 't_9', title: 'Idea rápida para organizar inbox', schedule: 'inbox',
+            date: '', time: '', duration: 30, deadline: '',
+            priority: 'none', projectId: '', tags: ['quick'],
+            subtasks: [], note: '', image: '', done: false, order: 8, color: '#34C48A'
+          }
+        ],
+        events: [
+          {
+            id: 'e_1', title: 'Daily Sync equipo', date: today, time: '09:00', duration: 45,
+            color: '#58A6FF', note: '<div>Repasar bloqueos del día.</div>', tags: ['trabajo'], projectId: 'p_work'
+          },
+          {
+            id: 'e_2', title: 'Entrenamiento Gym', date: today, time: '18:30', duration: 75,
+            color: '#34C48A', note: '', tags: ['salud'], projectId: ''
+          },
+          {
+            id: 'e_3', title: 'Feriado / Día libre', date: tomorrow, time: '', duration: 60,
+            color: '#FF7B72', note: '', tags: [], projectId: ''
+          }
+        ],
+        notes: [
+          {
+            id: 'n_1', title: 'Nota del día', date: today, isDaily: true,
+            content: '<div><b>Foco de hoy:</b> cerrar entrega de diseño y mantener el bloque de estudio sin distracciones.</div>',
+            tags: ['diario'], projectId: '', pinned: false, image: '', updatedAt: Date.now()
+          },
+          {
+            id: 'n_2', title: 'Atajos de DiaTask', date: '', isDaily: false,
+            content: '<div><b>Ctrl + K:</b> Buscador global</div><div><b>Ctrl + C / V:</b> Copiar y pegar en calendario</div><div><b>Clic derecho / mantener:</b> Menú contextual</div>',
+            tags: ['tips'], projectId: 'p_rec', pinned: true, image: '', updatedAt: Date.now()
+          }
+        ],
+        habits: [
+          { id: 'h_1', name: 'Leer 20 min', icon: '📖', logs: { [yesterday]: true, [today]: true } },
+          { id: 'h_2', name: 'Ejercicio', icon: '🏋️', logs: { [twoDaysAgo]: true, [yesterday]: true } },
+          { id: 'h_3', name: 'Tomar agua', icon: '💧', logs: { [today]: true } }
+        ],
+        weeklyGoals: {
+          [weekStart]: [
+            { id: 'wg_1', text: 'Completar entrega Q4', done: false },
+            { id: 'wg_2', text: 'Entrenar 4 veces', done: true }
+          ]
+        },
+        periodLogs: {
+          [weekStart]: 'Semana productiva manteniendo bloques de foco en la mañana.'
+        }
+      };
+    }
+
+    const state = {
+      data: null,
+      view: 'today', // today | inbox | planned | anytime | someday | calendar | agenda | all | notes | habits | tags | project | completed
+      selectedDate: getTodayStr(),
+      calMode: 'week', // day | 3days | week | month
+      agendaWeekStart: getWeekStart(getTodayStr()),
+      activeProjectId: null,
+      rightOpen: false, // OCULTO POR DEFECTO
+      rightTab: 'tasks', // tasks | day | 3days | detail
+      rightDate: getTodayStr(),
+      selectedItem: null, // { type: 'task'|'event'|'note', id }
+      clipboard: null, // { type: 'task'|'event', data }
+      qaType: 'task', // task | event | note
+      qaExpanded: false,
+      collapsed: {},
+      listFilter: { search: '', priority: 'all', sort: 'order' },
+      tagFilter: { selected: [], mode: 'AND', priority: 'all', type: 'all', projectId: 'all', status: 'open' },
+      viewHistory: [],
+      isPoppingState: false,
+      habitMonth: (new Date()).getMonth(),
+      habitYear: (new Date()).getFullYear()
+    };
+
+    function loadState() {
+      const raw = safeStorage.get(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tasks)) {
+            state.data = parsed;
+            applyTheme(state.data.theme || 'dark');
+            return;
+          }
+        } catch (e) {}
+      }
+      state.data = createDemoData();
+      applyTheme(state.data.theme || 'dark');
+      saveState();
+    }
+
+    let fbSaveTimer = null;
+    function saveState() {
+      safeStorage.set(STORAGE_KEY, JSON.stringify(state.data));
+      if (fbState.user && fbState.db) {
+        clearTimeout(fbSaveTimer);
+        fbSaveTimer = setTimeout(pushToFirebase, 800);
+      }
+    }
+
+    function applyTheme(theme) {
+      state.data.theme = theme;
+      const html = document.documentElement;
+      if (theme === 'light') {
+        html.classList.remove('dark');
+        html.classList.add('light');
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+      }
+      const btn = document.getElementById('theme-btn');
+      if (btn) btn.textContent = theme === 'light' ? '☾ Oscuro' : '☀ Claro';
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'light' ? '#F6F8FA' : '#0D1117');
+    }
+
+    // =========================================================================
+    // 3. HISTORIAL DE NAVEGACIÓN (BOTÓN ATRÁS EN MÓVIL)
+    // =========================================================================
+    function pushAppHistory(tag) {
+      if (state.isPoppingState) return;
+      try {
+        history.pushState({ app: 'diatask', tag: tag || 'nav' }, '');
+      } catch (e) {}
+    }
+
+    function recordViewChange(nextView, nextProjectId) {
+      if (state.isPoppingState) return;
+      if (state.view !== nextView || state.activeProjectId !== nextProjectId) {
+        state.viewHistory.push({
+          view: state.view,
+          activeProjectId: state.activeProjectId,
+          selectedDate: state.selectedDate
+        });
+        if (state.viewHistory.length > 30) state.viewHistory.shift();
+        pushAppHistory('view');
+      }
+    }
+
+    function handlePopState() {
+      state.isPoppingState = true;
+      try {
+        const ctx = document.getElementById('context-menu');
+        if (ctx && !ctx.classList.contains('hidden')) {
+          hideContextMenu();
+          return;
+        }
+        const modals = ['search-modal', 'project-modal', 'sync-modal'];
+        for (let i = 0; i < modals.length; i++) {
+          const m = document.getElementById(modals[i]);
+          if (m && !m.classList.contains('hidden')) {
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            return;
+          }
+        }
+        const mobDetail = document.getElementById('mobile-detail-modal');
+        if (mobDetail && !mobDetail.classList.contains('hidden')) {
+          mobDetail.classList.add('hidden');
+          mobDetail.classList.remove('flex');
+          renderAll();
+          return;
+        }
+        const sb = document.getElementById('left-sidebar');
+        if (sb && window.innerWidth < 1024 && !sb.classList.contains('-translate-x-full')) {
+          sb.classList.add('-translate-x-full');
+          document.getElementById('mobile-backdrop')?.classList.add('hidden');
+          return;
+        }
+        if (state.rightOpen) {
+          state.rightOpen = false;
+          renderRightPanel();
+          return;
+        }
+        if (state.viewHistory.length > 0) {
+          const prev = state.viewHistory.pop();
+          state.view = prev.view;
+          state.activeProjectId = prev.activeProjectId;
+          if (prev.selectedDate) state.selectedDate = prev.selectedDate;
+          renderAll();
+          return;
+        }
+        if (state.view !== 'today') {
+          state.view = 'today';
+          state.selectedDate = getTodayStr();
+          renderAll();
+        }
+      } finally {
+        state.isPoppingState = false;
+      }
+    }
+
+    // =========================================================================
+    // 4. HELPERS DE DOMINIO (TAREAS, PROYECTOS, TAGS)
+    // =========================================================================
+    function getProject(id) {
+      return state.data.projects.find(p => p.id === id) || null;
+    }
+
+    function isPrivateProject(projectId) {
+      const p = getProject(projectId);
+      return !!(p && p.isPrivate);
+    }
+
+    function getOverdueTasks(today) {
+      return state.data.tasks.filter(t => !t.done && t.deadline && t.deadline < today);
+    }
+
+    function getEarlierTasks(today) {
+      return state.data.tasks.filter(t => !t.done && t.date && t.date < today && !(t.deadline && t.deadline < today));
+    }
+
+    function getTodayTasks(today) {
+      return state.data.tasks.filter(t => !t.done && t.date === today && !(t.deadline && t.deadline < today));
+    }
+
+    function getAllTags() {
+      const set = new Set();
+      state.data.tasks.forEach(t => (t.tags || []).forEach(g => set.add(g)));
+      state.data.events.forEach(e => (e.tags || []).forEach(g => set.add(g)));
+      state.data.notes.forEach(n => (n.tags || []).forEach(g => set.add(g)));
+      return Array.from(set).sort();
+    }
+
+    function parseNLP(rawText) {
+      let text = rawText.trim();
+      let date = '';
+      let time = '';
+      let priority = 'none';
+      let schedule = '';
+      const tags = [];
+
+      // Tags #palabra
+      text = text.replace(/#([a-zA-Z0-9áéíóúñÁÉÍÓÚÑ_-]+)/g, (_, tag) => {
+        tags.push(tag.toLowerCase());
+        return '';
+      });
+
+      // Prioridad
+      if (/(^|\s)!!!(\s|$)/.test(text)) { priority = 'high'; text = text.replace(/(^|\s)!!!(\s|$)/, ' '); }
+      else if (/(^|\s)!!(\s|$)/.test(text)) { priority = 'medium'; text = text.replace(/(^|\s)!!(\s|$)/, ' '); }
+      else if (/(^|\s)!(\s|$)/.test(text)) { priority = 'low'; text = text.replace(/(^|\s)!(\s|$)/, ' '); }
+
+      // Schedule keywords
+      if (/\b(cuando sea|anytime)\b/i.test(text)) {
+        schedule = 'anytime';
+        text = text.replace(/\b(cuando sea|anytime)\b/gi, '');
+      } else if (/\b(alg[uú]n d[ií]a|someday)\b/i.test(text)) {
+        schedule = 'someday';
+        text = text.replace(/\b(alg[uú]n d[ií]a|someday)\b/gi, '');
+      }
+
+      // Fechas relativas
+      const today = getTodayStr();
+      if (/\b(hoy|today)\b/i.test(text)) {
+        date = today;
+        text = text.replace(/\b(hoy|today)\b/gi, '');
+      } else if (/\b(ma[ñn]ana|tomorrow)\b/i.test(text)) {
+        date = addDays(today, 1);
+        text = text.replace(/\b(ma[ñn]ana|tomorrow)\b/gi, '');
+      } else if (/\b(pasado ma[ñn]ana)\b/i.test(text)) {
+        date = addDays(today, 2);
+        text = text.replace(/\b(pasado ma[ñn]ana)\b/gi, '');
+      } else {
+        const dayMap = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3, jueves: 4, viernes: 5, sabado: 6, sábado: 6 };
+        const m = text.match(/\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/i);
+        if (m) {
+          const targetDow = dayMap[m[1].toLowerCase()];
+          const now = new Date();
+          let diff = targetDow - now.getDay();
+          if (diff <= 0) diff += 7;
+          date = addDays(today, diff);
+          text = text.replace(m[0], '');
+        }
+      }
+
+      // Horas: "a las 3pm", "a las 15:30", "9am", "18:00"
+      const mAmPm = text.match(/\b(?:a las\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+      if (mAmPm) {
+        let h = parseInt(mAmPm[1], 10);
+        const min = parseInt(mAmPm[2] || '0', 10);
+        const ap = mAmPm[3].toLowerCase();
+        if (ap === 'pm' && h < 12) h += 12;
+        if (ap === 'am' && h === 12) h = 0;
+        time = pad2(h) + ':' + pad2(min);
+        text = text.replace(mAmPm[0], '');
+      } else {
+        const m24 = text.match(/\b(?:a las\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/i);
+        if (m24) {
+          time = pad2(parseInt(m24[1], 10)) + ':' + m24[2];
+          text = text.replace(m24[0], '');
+        }
+      }
+
+      return {
+        title: text.replace(/\s+/g, ' ').trim(),
+        date,
+        time,
+        priority,
+        schedule,
+        tags
+      };
+    }
+
+    // =========================================================================
+    // 5. RENDERIZADO DEL SIDEBAR Y TOPBAR
+    // =========================================================================
+    function renderSidebar() {
+      const el = document.getElementById('sidebar-nav');
+      if (!el) return;
+      const today = getTodayStr();
+      const inboxCount = state.data.tasks.filter(t => !t.done && t.schedule === 'inbox' && !t.date).length;
+      const overdueCount = getOverdueTasks(today).length;
+      const todayCount = getTodayTasks(today).length + getEarlierTasks(today).length;
+      const plannedCount = state.data.tasks.filter(t => !t.done && t.date && t.date > today).length;
+      const anytimeCount = state.data.tasks.filter(t => !t.done && t.schedule === 'anytime' && !t.date).length;
+      const somedayCount = state.data.tasks.filter(t => !t.done && t.schedule === 'someday' && !t.date).length;
+      const allCount = state.data.tasks.filter(t => !t.done && !isPrivateProject(t.projectId)).length;
+      const notesCount = state.data.notes.length + state.data.tasks.filter(t => stripHtml(t.note).length > 0).length;
+      const completedCount = state.data.tasks.filter(t => t.done).length;
+
+      const navBtn = (view, icon, label, rightHtml, colorStyle) => `
+        <div data-act="nav" data-view="${view}" class="nav-item ${state.view === view ? 'active' : ''}">
+          <div class="flex items-center gap-2 min-w-0">
+            <span style="${colorStyle || ''}" class="w-4 text-center shrink-0">${icon}</span>
+            <span class="truncate">${label}</span>
+          </div>
+          <span class="text-[11px] text-muted shrink-0">${rightHtml || ''}</span>
+        </div>`;
+
+      const todayBadge = overdueCount > 0
+        ? `<span>${todayCount}</span> <span class="text-over">* ${overdueCount} atrasadas</span>`
+        : `${todayCount}`;
+
+      const projects = [...state.data.projects].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const projHtml = projects.map((p, idx) => {
+        const pTasks = state.data.tasks.filter(t => t.projectId === p.id);
+        const openCnt = pTasks.filter(t => !t.done).length;
+        const pct = pTasks.length ? Math.round((pTasks.filter(t => t.done).length / pTasks.length) * 100) : 0;
+        const isActive = state.view === 'project' && state.activeProjectId === p.id;
+        return `
+          <div class="group flex items-center gap-1 rounded-md ${isActive ? 'bg-[var(--selected)] text-accent' : 'hover:bg-[var(--hover)]'}">
+            <div data-act="nav-project" data-id="${p.id}" class="flex-1 flex items-center justify-between gap-2 px-2 py-1.5 cursor-pointer min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span style="color:${p.color}">${escHtml(p.icon || '📁')}</span>
+                <span class="truncate">${escHtml(p.name)}</span>
+                ${p.isPrivate ? '<span class="text-[10px] opacity-70" title="Privado">🔒</span>' : ''}
+                <span class="proj-pie" style="background: conic-gradient(${p.color} ${pct}%, transparent 0);"></span>
+              </div>
+              <span class="text-[11px] text-muted">${openCnt}</span>
+            </div>
+            <div class="hidden group-hover:flex items-center pr-1 gap-0.5 text-[10px] text-muted">
+              ${idx > 0 ? `<button data-act="move-project" data-id="${p.id}" data-dir="-1" class="px-1 hover:text-app" title="Subir">↑</button>` : ''}
+              ${idx < projects.length - 1 ? `<button data-act="move-project" data-id="${p.id}" data-dir="1" class="px-1 hover:text-app" title="Bajar">↓</button>` : ''}
+              <button data-act="edit-project" data-id="${p.id}" class="px-1 hover:text-app" title="Editar">✎</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      el.innerHTML = `
+        ${navBtn('inbox', '📥', 'inbox', inboxCount, 'color:var(--headers)')}
+        <div class="my-1.5 border-t border-app"></div>
+        ${navBtn('today', '☀', 'hoy', todayBadge, 'color:var(--warn)')}
+        ${navBtn('planned', '📅', 'planificadas', plannedCount, 'color:var(--over)')}
+        ${navBtn('anytime', '📦', 'cuando sea', anytimeCount, 'color:var(--cyan)')}
+        ${navBtn('someday', '🗂', 'algún día', somedayCount, 'color:var(--muted)')}
+        <div class="my-1.5 border-t border-app"></div>
+        ${navBtn('calendar', '▦', 'calendario', '', 'color:var(--accent)')}
+        ${navBtn('agenda', '📖', 'agenda', '', 'color:var(--headers)')}
+        ${navBtn('all', '☰', 'todas las tareas', allCount, 'color:#a393c0')}
+        ${navBtn('notes', '✎', 'notas', notesCount, 'color:#dabb76')}
+        ${navBtn('habits', '◉', 'hábitos', '', 'color:var(--accent)')}
+        ${navBtn('tags', '#', 'tags & filtros', getAllTags().length, 'color:var(--cyan)')}
+        <div class="my-1.5 border-t border-app"></div>
+        <div class="px-2 py-1 flex items-center justify-between text-[11px] text-muted uppercase tracking-wider">
+          <span>proyectos</span>
+          <button data-act="open-project-modal" class="px-1.5 py-0.5 rounded hover:bg-white/5 text-app font-bold" title="Nuevo proyecto">+</button>
+        </div>
+        <div class="space-y-0.5">${projHtml}</div>
+        <div class="my-1.5 border-t border-app"></div>
+        ${navBtn('completed', '✓', 'completadas', completedCount, 'color:var(--accent)')}
+      `;
+    }
+
+    function renderTopbar() {
+      const titleEl = document.getElementById('topbar-title');
+      const extraEl = document.getElementById('topbar-extra');
+      if (!titleEl || !extraEl) return;
+      extraEl.innerHTML = '';
+
+      const titles = {
+        today: `<span class="text-warn">☀</span> <span>hoy</span> <span class="text-xs text-muted font-normal">${formatShortDate(state.selectedDate)}</span>`,
+        inbox: `<span class="text-headers">📥</span> <span>inbox</span>`,
+        planned: `<span class="text-over">📅</span> <span>planificadas</span>`,
+        anytime: `<span class="text-cyan">📦</span> <span>cuando sea</span>`,
+        someday: `<span class="text-muted">🗂</span> <span>algún día</span>`,
+        calendar: `<span class="text-accent">▦</span> <span>calendario</span>`,
+        agenda: `<span class="text-headers">📖</span> <span>agenda</span>`,
+        all: `<span>☰</span> <span>todas las tareas</span>`,
+        notes: `<span style="color:#dabb76">✎</span> <span>notas</span>`,
+        habits: `<span class="text-accent">◉</span> <span>hábitos</span>`,
+        tags: `<span class="text-cyan">#</span> <span>tags & filtros</span>`,
+        completed: `<span class="text-accent">✓</span> <span>completadas</span>`
+      };
+
+      if (state.view === 'project') {
+        const p = getProject(state.activeProjectId);
+        titleEl.innerHTML = p
+          ? `<span style="color:${p.color}">${escHtml(p.icon || '📁')}</span> <span>${escHtml(p.name)}</span> ${p.isPrivate ? '<span class="text-xs text-muted">🔒</span>' : ''}`
+          : 'Proyecto';
+        if (p) {
+          extraEl.innerHTML = `<button data-act="edit-project" data-id="${p.id}" class="px-2 py-1 rounded text-xs border border-app hover:bg-white/5 text-muted">Editar</button>`;
+        }
+      } else {
+        titleEl.innerHTML = titles[state.view] || 'DiaTask';
+      }
+
+      if (state.view === 'calendar') {
+        const modes = [['day', 'día'], ['3days', '3 días'], ['week', 'semana'], ['month', 'mes']];
+        extraEl.innerHTML = `
+          <div class="flex items-center gap-0.5 bg-panel-2 border border-app rounded-md p-0.5 text-[11px]">
+            ${modes.map(([m, lbl]) => `<button data-act="cal-mode" data-mode="${m}" class="px-2 py-0.5 rounded ${state.calMode === m ? 'bg-[var(--accent)] text-[#0D1117] font-semibold' : 'text-muted hover:text-app'}">${lbl}</button>`).join('')}
+          </div>
+          <div class="hidden sm:flex items-center gap-0.5 ml-1 text-xs">
+            <button data-act="cal-shift" data-dir="-1" class="px-1.5 py-0.5 rounded border border-app hover:bg-white/5">&lt;</button>
+            <button data-act="cal-today" class="px-2 py-0.5 rounded border border-app hover:bg-white/5">hoy</button>
+            <button data-act="cal-shift" data-dir="1" class="px-1.5 py-0.5 rounded border border-app hover:bg-white/5">&gt;</button>
+          </div>
+        `;
+      }
+
+      // Actualizar placeholder barra inferior
+      const qaInput = document.getElementById('qa-input');
+      if (qaInput) {
+        const targetLabel = state.view === 'project'
+          ? (getProject(state.activeProjectId)?.name || 'proyecto')
+          : (state.view === 'today' ? 'today' : state.view);
+        qaInput.placeholder = 'add to ' + targetLabel + '...';
+      }
+
+      // Banner portapapeles
+      const cb = document.getElementById('clipboard-banner');
+      const ct = document.getElementById('clipboard-text');
+      if (cb && ct) {
+        if (state.clipboard) {
+          cb.classList.remove('hidden');
+          ct.textContent = '📋 Copiado: ' + state.clipboard.data.title;
+        } else {
+          cb.classList.add('hidden');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. COMPONENTES REUTILIZABLES (FILA DE TAREA, EVENTO)
+    // =========================================================================
+    function renderTaskRowHtml(t, opts) {
+      const today = getTodayStr();
+      const proj = getProject(t.projectId);
+      const isSelected = state.selectedItem && state.selectedItem.type === 'task' && state.selectedItem.id === t.id;
+      const prioHtml = t.priority === 'high' ? '<span class="text-over font-bold">!!!</span>'
+        : t.priority === 'medium' ? '<span class="text-warn font-bold">!!</span>'
+        : t.priority === 'low' ? '<span class="text-muted font-bold">!</span>' : '';
+
+      let deadlineBadge = '';
+      if (t.deadline && !t.done) {
+        const late = diffDays(today, t.deadline);
+        if (late > 0) {
+          deadlineBadge = `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[#FF7B72]/15 text-over">⚑ ${formatShortDate(t.deadline)} * ${late}d atraso</span>`;
+        } else {
+          deadlineBadge = `<span class="px-1.5 py-0.5 rounded text-[11px] bg-panel-2 text-muted border border-app">⚑ ${formatShortDate(t.deadline)}</span>`;
+        }
+      }
+
+      const subDone = (t.subtasks || []).filter(s => s.done).length;
+      const subTotal = (t.subtasks || []).length;
+      const subBadge = subTotal > 0 ? `<span class="text-[11px] text-muted">↳ ${subDone}/${subTotal}</span>` : '';
+
+      return `
+        <div class="task-row ${isSelected ? 'selected' : ''}" draggable="true"
+             data-drag-type="task" data-drag-id="${t.id}"
+             data-ctx-type="task" data-ctx-id="${t.id}"
+             data-act="open-detail" data-type="task" data-id="${t.id}">
+          <button type="button" data-act="toggle-task" data-id="${t.id}" class="shrink-0 mt-0.5 font-mono text-xs ${t.done ? 'text-accent' : 'text-muted hover:text-accent'}">
+            ${t.done ? '[✓]' : '[ ]'}
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${prioHtml}
+              <span class="${t.done ? 'line-through text-muted' : ''}">${escHtml(t.title)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap mt-1">
+              ${t.date ? `<span class="text-[11px] text-muted">📅 ${formatShortDate(t.date)}${t.time ? ' ' + t.time : ''}</span>` : ''}
+              ${deadlineBadge}
+              ${proj && !(opts && opts.hideProject) ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-panel-2 border border-app" style="color:${proj.color}">${escHtml(proj.icon || '📁')} ${escHtml(proj.name)}</span>` : ''}
+              ${subBadge}
+              ${stripHtml(t.note) ? '<span class="text-[11px] text-muted" title="Tiene nota">✎</span>' : ''}
+              ${(t.tags || []).map(tag => `<span data-act="quick-tag" data-tag="${escHtml(tag)}" class="text-[11px] px-1.5 py-0.5 rounded bg-panel-2 text-muted hover:text-cyan">#${escHtml(tag)}</span>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderEventRowHtml(e) {
+      const isSelected = state.selectedItem && state.selectedItem.type === 'event' && state.selectedItem.id === e.id;
+      return `
+        <div class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md cursor-pointer ${isSelected ? 'bg-[var(--selected)]' : 'hover:bg-[var(--hover)]'}"
+             draggable="true" data-drag-type="event" data-drag-id="${e.id}"
+             data-ctx-type="event" data-ctx-id="${e.id}"
+             data-act="open-detail" data-type="event" data-id="${e.id}">
+          <span class="w-1 h-5 rounded-full shrink-0" style="background:${e.color || '#34C48A'}"></span>
+          <span class="text-[11px] text-muted w-14 shrink-0">${e.time ? e.time : 'todo día'}</span>
+          <span class="flex-1 truncate">${escHtml(e.title)}</span>
+          ${e.time ? `<span class="text-[11px] text-muted">${e.duration || 60}m</span>` : ''}
+        </div>`;
+    }
+
+    // =========================================================================
+    // 7. VISTAS PRINCIPALES
+    // =========================================================================
+    function renderMain() {
+      const el = document.getElementById('main-content');
+      if (!el) return;
+
+      switch (state.view) {
+        case 'today': el.innerHTML = renderTodayView(); break;
+        case 'inbox': el.innerHTML = renderSimpleListView('inbox', state.data.tasks.filter(t => !t.done && t.schedule === 'inbox' && !t.date), 'Tu inbox está vacío.'); break;
+        case 'planned': el.innerHTML = renderPlannedView(); break;
+        case 'anytime': el.innerHTML = renderSimpleListView('cuando sea', state.data.tasks.filter(t => !t.done && t.schedule === 'anytime' && !t.date), 'No hay tareas sin fecha.'); break;
+        case 'someday': el.innerHTML = renderSimpleListView('algún día', state.data.tasks.filter(t => !t.done && t.schedule === 'someday' && !t.date), 'No hay tareas para algún día.'); break;
+        case 'calendar': el.innerHTML = renderCalendarView(); break;
+        case 'agenda': el.innerHTML = renderAgendaView(); break;
+        case 'all': el.innerHTML = renderFilterableTasksView(state.data.tasks.filter(t => !t.done && !isPrivateProject(t.projectId)), false); break;
+        case 'project': el.innerHTML = renderProjectView(); break;
+        case 'notes': el.innerHTML = renderNotesView(); break;
+        case 'habits': el.innerHTML = renderHabitsView(); break;
+        case 'tags': el.innerHTML = renderTagsView(); break;
+        case 'completed': el.innerHTML = renderSimpleListView('completadas', state.data.tasks.filter(t => t.done), 'Aún no hay tareas completadas.'); break;
+        default: el.innerHTML = renderTodayView();
+      }
+    }
+
+    function renderTodayView() {
+      const today = state.selectedDate || getTodayStr();
+      const overdue = getOverdueTasks(today);
+      const earlier = getEarlierTasks(today);
+      const todayTasks = getTodayTasks(today);
+      const todayEvents = state.data.events.filter(e => e.date === today).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const dailyNote = state.data.notes.find(n => n.isDaily && n.date === today);
+
+      const section = (key, icon, title, color, count, bodyHtml) => {
+        const isCol = !!state.collapsed[key];
+        return `
+          <section class="space-y-1">
+            <button data-act="toggle-collapse" data-key="${key}" class="w-full flex items-center gap-2 py-1 text-left border-b border-app">
+              <span style="color:${color}">${icon}</span>
+              <span class="font-semibold" style="color:${color}">${title}</span>
+              <span class="text-xs text-muted">${count}</span>
+              <span class="ml-auto text-xs text-muted">${isCol ? '▸' : '▾'}</span>
+            </button>
+            ${isCol ? '' : `<div class="pt-1 space-y-0.5">${bodyHtml}</div>`}
+          </section>`;
+      };
+
+      const noteCardHtml = dailyNote
+        ? `<div data-act="open-detail" data-type="note" data-id="${dailyNote.id}" class="p-3 rounded-lg bg-panel border border-app hover:border-[var(--accent)] cursor-pointer transition-colors">
+             <div class="flex items-center justify-between text-xs mb-1">
+               <span class="font-semibold text-headers">✎ ${escHtml(dailyNote.title || 'Nota del día')}</span>
+               <span class="text-muted">${formatShortDate(today)}</span>
+             </div>
+             <div class="text-xs text-muted line-clamp-2">${escHtml(stripHtml(dailyNote.content) || 'Sin contenido...')}</div>
+           </div>`
+        : `<button data-act="create-daily-note" data-date="${today}" class="w-full text-left p-3 rounded-lg bg-panel/60 border border-dashed border-app hover:border-[var(--accent)] text-xs text-muted hover:text-accent transition-colors">
+             + agregar nota del día...
+           </button>`;
+
+      const habitsHtml = state.data.habits.map(h => {
+        const done = !!(h.logs && h.logs[today]);
+        return `
+          <button data-act="toggle-habit" data-id="${h.id}" data-date="${today}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs transition-colors ${done ? 'border-[var(--accent)] bg-[var(--accent-dim)] text-accent' : 'border-app bg-panel hover:bg-[var(--hover)] text-muted'}">
+            <span>${escHtml(h.icon || '•')}</span>
+            <span>${escHtml(h.name)}</span>
+            <span class="ml-1 font-bold">${done ? '✓' : '○'}</span>
+          </button>`;
+      }).join('');
+
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-5">
+          ${overdue.length ? section('today_overdue', '⚑', 'atrasadas', 'var(--over)', overdue.length, overdue.map(t => renderTaskRowHtml(t)).join('')) : ''}
+          ${earlier.length ? section('today_earlier', '↺', 'anteriores', '#e98a4a', earlier.length, earlier.map(t => renderTaskRowHtml(t)).join('')) : ''}
+          ${section('today_main', '☀', 'hoy', 'var(--warn)', todayEvents.length + todayTasks.length, `
+            ${todayEvents.length ? `<div class="mb-2 space-y-0.5">${todayEvents.map(renderEventRowHtml).join('')}</div>` : ''}
+            ${todayTasks.length ? todayTasks.map(t => renderTaskRowHtml(t)).join('') : '<div class="text-xs text-muted py-2">No hay tareas programadas para hoy.</div>'}
+          `)}
+          <section class="space-y-2">
+            <div class="text-xs text-muted uppercase tracking-wider">nota del día</div>
+            ${noteCardHtml}
+          </section>
+          <section class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-muted uppercase tracking-wider">hábitos de hoy</span>
+              <button data-act="nav" data-view="habits" class="text-xs text-accent hover:underline">ver matriz →</button>
+            </div>
+            <div class="flex flex-wrap gap-2">${habitsHtml || '<span class="text-xs text-muted">Sin hábitos creados.</span>'}</div>
+          </section>
+        </div>`;
+    }
+
+    function renderSimpleListView(title, tasks, emptyMsg) {
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-2">
+          ${tasks.length ? tasks.map(t => renderTaskRowHtml(t)).join('') : `<div class="text-xs text-muted py-6 text-center">${emptyMsg}</div>`}
+        </div>`;
+    }
+
+    function renderPlannedView() {
+      const today = getTodayStr();
+      const tasks = state.data.tasks.filter(t => !t.done && t.date && t.date > today).sort((a, b) => a.date.localeCompare(b.date));
+      const groups = {};
+      tasks.forEach(t => { (groups[t.date] = groups[t.date] || []).push(t); });
+      const dates = Object.keys(groups).sort();
+
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-4">
+          ${dates.length ? dates.map(d => `
+            <div class="space-y-1">
+              <div class="text-xs font-semibold text-over border-b border-app pb-1">${formatShortDate(d)}</div>
+              ${groups[d].map(t => renderTaskRowHtml(t)).join('')}
+            </div>
+          `).join('') : '<div class="text-xs text-muted py-6 text-center">No hay tareas futuras planificadas.</div>'}
+        </div>`;
+    }
+
+    function renderFilterableTasksView(rawTasks, hideProject) {
+      const f = state.listFilter;
+      let list = [...rawTasks];
+      if (f.search) {
+        const q = f.search.toLowerCase();
+        list = list.filter(t => t.title.toLowerCase().includes(q) || (t.tags || []).some(g => g.includes(q)));
+      }
+      if (f.priority !== 'all') list = list.filter(t => t.priority === f.priority);
+
+      const prioRank = { high: 0, medium: 1, low: 2, none: 3 };
+      if (f.sort === 'date') list.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+      else if (f.sort === 'priority') list.sort((a, b) => (prioRank[a.priority] ?? 3) - (prioRank[b.priority] ?? 3));
+      else if (f.sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
+      else list.sort((a, b) => (a.order || 0) - (b.order || 0));
+
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-3">
+          <div class="flex items-center gap-2 flex-wrap pb-2 border-b border-app text-xs">
+            <input id="lf-search" type="text" value="${escHtml(f.search)}" placeholder="Filtrar..." class="px-2 py-1 rounded-md w-40" />
+            <select id="lf-priority" class="px-2 py-1 rounded-md">
+              <option value="all" ${f.priority === 'all' ? 'selected' : ''}>Todas las prioridades</option>
+              <option value="high" ${f.priority === 'high' ? 'selected' : ''}>!!! Alta</option>
+              <option value="medium" ${f.priority === 'medium' ? 'selected' : ''}>!! Media</option>
+              <option value="low" ${f.priority === 'low' ? 'selected' : ''}>! Baja</option>
+            </select>
+            <select id="lf-sort" class="px-2 py-1 rounded-md">
+              <option value="order" ${f.sort === 'order' ? 'selected' : ''}>Orden manual</option>
+              <option value="date" ${f.sort === 'date' ? 'selected' : ''}>Por fecha</option>
+              <option value="priority" ${f.sort === 'priority' ? 'selected' : ''}>Por prioridad</option>
+              <option value="title" ${f.sort === 'title' ? 'selected' : ''}>Alfabético</option>
+            </select>
+          </div>
+          <div class="space-y-0.5">
+            ${list.length ? list.map(t => renderTaskRowHtml(t, { hideProject })).join('') : '<div class="text-xs text-muted py-6 text-center">Sin tareas que coincidan.</div>'}
+          </div>
+        </div>`;
+    }
+
+    function renderProjectView() {
+      const p = getProject(state.activeProjectId);
+      if (!p) return '<div class="p-6 text-xs text-muted">Proyecto no encontrado.</div>';
+      const openTasks = state.data.tasks.filter(t => !t.done && t.projectId === p.id);
+      return renderFilterableTasksView(openTasks, true);
+    }
+
+    // =========================================================================
+    // 8. CALENDARIO (DÍA, 3 DÍAS, SEMANA, MES) — CON EVENTOS Y TAREAS
+    // =========================================================================
+    function renderCalendarView() {
+      const mobileControls = `
+        <div class="sm:hidden flex items-center justify-between px-3 py-1.5 border-b border-app text-xs bg-panel/50">
+          <span class="font-semibold">${formatShortDate(state.selectedDate)}</span>
+          <div class="flex items-center gap-1">
+            <button data-act="cal-shift" data-dir="-1" class="px-2 py-0.5 rounded border border-app">&lt;</button>
+            <button data-act="cal-today" class="px-2 py-0.5 rounded border border-app">hoy</button>
+            <button data-act="cal-shift" data-dir="1" class="px-2 py-0.5 rounded border border-app">&gt;</button>
+          </div>
+        </div>`;
+
+      if (state.calMode === 'month') return mobileControls + renderMonthCalendar();
+      const numDays = state.calMode === 'day' ? 1 : state.calMode === '3days' ? 3 : 7;
+      const startDate = state.calMode === 'week' ? getWeekStart(state.selectedDate) : state.selectedDate;
+      return mobileControls + renderTimeGridCalendar(startDate, numDays);
+    }
+
+    function renderTimeGridCalendar(startDate, numDays) {
+      const today = getTodayStr();
+      const days = [];
+      for (let i = 0; i < numDays; i++) days.push(addDays(startDate, i));
+
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const nowTop = (nowMins / 60) * 48;
+
+      // Encabezado de días
+      const headerCols = days.map(d => {
+        const dt = parseDateStr(d);
+        const isToday = d === today;
+        return `
+          <div data-act="cal-select-day" data-date="${d}" class="flex-1 text-center py-1.5 border-l border-app cursor-pointer ${isToday ? 'text-accent font-bold' : 'text-muted'}">
+            <div class="text-[10px] uppercase">${DAYS_SHORT[dt.getDay()]}</div>
+            <div class="text-sm ${isToday ? 'inline-block px-2 rounded-full bg-[var(--accent-dim)]' : 'text-app'}">${dt.getDate()}</div>
+          </div>`;
+      }).join('');
+
+      // Fila TODO EL DÍA (Eventos sin hora + Tareas con fecha y sin hora)
+      const allDayCols = days.map(d => {
+        const evs = state.data.events.filter(e => e.date === d && !e.time);
+        const tks = state.data.tasks.filter(t => !t.done && t.date === d && !t.time);
+
+        const evHtml = evs.map(e => `
+          <div draggable="true" data-drag-type="event" data-drag-id="${e.id}"
+               data-ctx-type="event" data-ctx-id="${e.id}"
+               data-act="open-detail" data-type="event" data-id="${e.id}"
+               class="px-1.5 py-0.5 rounded text-[11px] truncate cursor-pointer mb-0.5"
+               style="background:${e.color || '#34C48A'}28; border-left:2px solid ${e.color || '#34C48A'}; color:var(--text);">
+            ${escHtml(e.title)}
+          </div>`).join('');
+
+        const tkHtml = tks.map(t => `
+          <div draggable="true" data-drag-type="task" data-drag-id="${t.id}"
+               data-ctx-type="task" data-ctx-id="${t.id}"
+               data-act="open-detail" data-type="task" data-id="${t.id}"
+               class="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] truncate cursor-pointer mb-0.5 bg-panel-2 border border-app">
+            <button type="button" data-act="toggle-task" data-id="${t.id}" class="text-muted hover:text-accent shrink-0">[ ]</button>
+            <span class="truncate">${escHtml(t.title)}</span>
+          </div>`).join('');
+
+        return `
+          <div data-drop-date="${d}" data-drop-time="" class="flex-1 min-h-[34px] p-1 border-l border-app">
+            ${evHtml}${tkHtml}
+          </div>`;
+      }).join('');
+
+      // Etiquetas de horas (00:00 a 23:00)
+      let hourLabels = '';
+      let hourBgRows = '';
+      for (let h = 0; h < 24; h++) {
+        hourLabels += `<div class="h-[48px] pr-2 text-right text-[10px] text-muted -mt-1.5">${pad2(h)}:00</div>`;
+        hourBgRows += `<div class="cal-hour-row" data-drop-hour="${pad2(h)}:00"></div>`;
+      }
+
+      // Columnas de días con bloques horarios (Eventos con hora + Tareas con hora)
+      const dayCols = days.map(d => {
+        const isToday = d === today;
+        const evs = state.data.events.filter(e => e.date === d && e.time);
+        const tks = state.data.tasks.filter(t => !t.done && t.date === d && t.time);
+
+        const blocks = [
+          ...evs.map(e => ({ kind: 'event', item: e, color: e.color || '#58A6FF' })),
+          ...tks.map(t => ({ kind: 'task', item: t, color: t.color || getProject(t.projectId)?.color || '#34C48A' }))
+        ];
+
+        const blocksHtml = blocks.map(({ kind, item, color }) => {
+          const top = (timeToMinutes(item.time) / 60) * 48;
+          const dur = Math.max(20, item.duration || 60);
+          const height = Math.max(22, (dur / 60) * 48);
+          const isSel = state.selectedItem && state.selectedItem.type === kind && state.selectedItem.id === item.id;
+
+          if (kind === 'event') {
+            return `
+              <div class="cal-block ${isSel ? 'selected' : ''}"
+                   style="top:${top}px; height:${height}px; background:${color}26; border-left:3px solid ${color};"
+                   draggable="true" data-drag-type="event" data-drag-id="${item.id}"
+                   data-ctx-type="event" data-ctx-id="${item.id}"
+                   data-act="open-detail" data-type="event" data-id="${item.id}">
+                <div class="font-semibold truncate">${escHtml(item.title)}</div>
+                <div class="text-[10px] opacity-75">${item.time} · ${dur}m</div>
+                <div class="resize-handle" data-resize-type="event" data-resize-id="${item.id}"></div>
+              </div>`;
+          } else {
+            return `
+              <div class="cal-block ${isSel ? 'selected' : ''}"
+                   style="top:${top}px; height:${height}px; background:var(--panel-2); border:1px solid ${color}; border-left:3px solid ${color};"
+                   draggable="true" data-drag-type="task" data-drag-id="${item.id}"
+                   data-ctx-type="task" data-ctx-id="${item.id}"
+                   data-act="open-detail" data-type="task" data-id="${item.id}">
+                <div class="flex items-center gap-1 truncate">
+                  <button type="button" data-act="toggle-task" data-id="${item.id}" class="text-accent shrink-0">[ ]</button>
+                  <span class="font-medium truncate">${escHtml(item.title)}</span>
+                </div>
+                <div class="text-[10px] text-muted">${item.time} · ${dur}m</div>
+                <div class="resize-handle" data-resize-type="task" data-resize-id="${item.id}"></div>
+              </div>`;
+          }
+        }).join('');
+
+        return `
+          <div class="flex-1 relative border-l border-app" data-drop-date="${d}">
+            ${hourBgRows}
+            ${isToday ? `<div class="absolute left-0 right-0 z-20 pointer-events-none flex items-center" style="top:${nowTop}px;"><span class="w-2 h-2 rounded-full bg-[var(--accent)] -ml-1"></span><div class="flex-1 h-[1.5px] bg-[var(--accent)]"></div></div>` : ''}
+            ${blocksHtml}
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="flex flex-col h-full">
+          <div class="flex border-b border-app bg-panel/80 shrink-0">
+            <div class="w-12 shrink-0"></div>
+            <div class="flex flex-1">${headerCols}</div>
+          </div>
+          <div class="flex border-b border-app bg-panel/40 shrink-0">
+            <div class="w-12 shrink-0 text-[10px] text-muted flex items-center justify-end pr-2">todo día</div>
+            <div class="flex flex-1">${allDayCols}</div>
+          </div>
+          <div class="flex-1 overflow-y-auto relative">
+            <div class="flex min-h-[1152px]">
+              <div class="w-12 shrink-0 pt-2 select-none">${hourLabels}</div>
+              <div class="flex flex-1">${dayCols}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderMonthCalendar() {
+      const ref = parseDateStr(state.selectedDate);
+      const year = ref.getFullYear();
+      const month = ref.getMonth();
+      const today = getTodayStr();
+
+      const firstOfMonth = new Date(year, month, 1);
+      const startDow = (firstOfMonth.getDay() + 6) % 7; // Lunes = 0
+      const startDate = addDays(toDateStr(firstOfMonth), -startDow);
+
+      const cells = [];
+      for (let i = 0; i < 42; i++) cells.push(addDays(startDate, i));
+
+      // MÓVIL: vista dividida (grilla compacta arriba + lista del día abajo)
+      if (isMobile()) {
+        const gridHtml = cells.map(d => {
+          const dt = parseDateStr(d);
+          const inMonth = dt.getMonth() === month;
+          const isSel = d === state.selectedDate;
+          const isToday = d === today;
+          const evs = state.data.events.filter(e => e.date === d);
+          const tks = state.data.tasks.filter(t => !t.done && t.date === d);
+          const dots = [
+            ...evs.map(e => e.color || '#58A6FF'),
+            ...tks.map(t => t.color || '#34C48A')
+          ].slice(0, 4);
+
+          return `
+            <button data-act="cal-select-day" data-date="${d}" class="py-1.5 flex flex-col items-center justify-center rounded-md ${isSel ? 'bg-[var(--selected)] ring-1 ring-[var(--accent)]' : ''} ${!inMonth ? 'opacity-35' : ''}">
+              <span class="text-xs ${isToday ? 'text-accent font-bold' : ''}">${dt.getDate()}</span>
+              <div class="flex gap-0.5 mt-0.5 h-1.5">
+                ${dots.map(c => `<span class="w-1.5 h-1.5 rounded-full" style="background:${c}"></span>`).join('')}
+              </div>
+            </button>`;
+        }).join('');
+
+        const selEvs = state.data.events.filter(e => e.date === state.selectedDate);
+        const selTks = state.data.tasks.filter(t => !t.done && t.date === state.selectedDate);
+
+        return `
+          <div class="flex flex-col h-full">
+            <div class="p-2 border-b border-app bg-panel shrink-0">
+              <div class="grid grid-cols-7 text-center text-[10px] text-muted mb-1">
+                <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+              </div>
+              <div class="grid grid-cols-7 gap-0.5">${gridHtml}</div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-3 space-y-2">
+              <div class="flex items-center justify-between text-xs border-b border-app pb-1">
+                <span class="font-semibold text-accent">${formatShortDate(state.selectedDate)}</span>
+                ${state.clipboard ? `<button data-act="paste-to-day" data-date="${state.selectedDate}" class="px-2 py-0.5 rounded bg-[var(--accent-dim)] text-accent">+ Pegar aquí</button>` : ''}
+              </div>
+              ${selEvs.map(renderEventRowHtml).join('')}
+              ${selTks.map(t => renderTaskRowHtml(t)).join('')}
+              ${(!selEvs.length && !selTks.length) ? '<div class="text-xs text-muted py-4 text-center">Sin eventos ni tareas este día.</div>' : ''}
+            </div>
+          </div>`;
+      }
+
+      // PC: grilla mensual completa con desbordamiento en puntos +N
+      const cellsHtml = cells.map(d => {
+        const dt = parseDateStr(d);
+        const inMonth = dt.getMonth() === month;
+        const isToday = d === today;
+        const evs = state.data.events.filter(e => e.date === d);
+        const tks = state.data.tasks.filter(t => !t.done && t.date === d);
+        const allItems = [
+          ...evs.map(e => ({ kind: 'event', item: e, color: e.color || '#58A6FF' })),
+          ...tks.map(t => ({ kind: 'task', item: t, color: t.color || '#34C48A' }))
+        ];
+        const visible = allItems.slice(0, 3);
+        const overflow = allItems.slice(3);
+
+        return `
+          <div data-drop-date="${d}" data-act="cal-cell-click" data-date="${d}" class="min-h-[104px] border-r border-b border-app p-1 flex flex-col gap-0.5 ${!inMonth ? 'opacity-40 bg-panel/30' : 'bg-app'} hover:bg-[var(--hover)] cursor-pointer">
+            <div class="flex items-center justify-between text-[11px] px-1">
+              <span class="${isToday ? 'px-1.5 rounded bg-[var(--accent)] text-[#0D1117] font-bold' : 'text-muted'}">${dt.getDate()}</span>
+              ${state.clipboard ? `<button data-act="paste-to-day" data-date="${d}" class="text-[10px] text-accent hover:underline">+Pegar</button>` : ''}
+            </div>
+            ${visible.map(({ kind, item, color }) => `
+              <div draggable="true" data-drag-type="${kind}" data-drag-id="${item.id}"
+                   data-ctx-type="${kind}" data-ctx-id="${item.id}"
+                   data-act="open-detail" data-type="${kind}" data-id="${item.id}"
+                   class="px-1.5 py-0.5 rounded text-[11px] truncate"
+                   style="${kind === 'event' ? `background:${color}25; border-left:2px solid ${color};` : 'background:var(--panel-2); border:1px solid var(--border);'}">
+                ${kind === 'task' ? '☐ ' : ''}${item.time ? item.time + ' ' : ''}${escHtml(item.title)}
+              </div>`).join('')}
+            ${overflow.length ? `
+              <div data-act="goto-day" data-date="${d}" class="mt-auto flex items-center gap-1 px-1 pt-0.5 text-[10px] text-muted">
+                ${overflow.slice(0, 4).map(x => `<span class="w-1.5 h-1.5 rounded-full" style="background:${x.color}"></span>`).join('')}
+                <span>+${overflow.length}</span>
+              </div>` : ''}
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="flex flex-col h-full">
+          <div class="grid grid-cols-7 border-b border-app bg-panel text-center text-[11px] text-muted py-1.5 shrink-0">
+            <span>lun</span><span>mar</span><span>mié</span><span>jue</span><span>vie</span><span>sáb</span><span>dom</span>
+          </div>
+          <div class="flex-1 grid grid-cols-7 auto-rows-fr overflow-y-auto">${cellsHtml}</div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 9. AGENDA SEMANAL (ESTILO LIBRETA DOBLE PÁGINA)
+    // =========================================================================
+    function renderAgendaView() {
+      const ws = state.agendaWeekStart;
+      const weekNum = getWeekNumber(ws);
+      const goals = state.data.weeklyGoals[ws] || [];
+      const log = state.data.periodLogs[ws] || '';
+      const days = [];
+      for (let i = 0; i < 7; i++) days.push(addDays(ws, i));
+
+      const renderDayBox = (d) => {
+        const dt = parseDateStr(d);
+        const evs = state.data.events.filter(e => e.date === d);
+        const tks = state.data.tasks.filter(t => !t.done && t.date === d);
+        const note = state.data.notes.find(n => n.isDaily && n.date === d);
+        return `
+          <div class="p-3 border-b border-app flex gap-3">
+            <div data-act="goto-day" data-date="${d}" class="w-12 shrink-0 cursor-pointer">
+              <div class="text-lg font-bold leading-none ${d === getTodayStr() ? 'text-accent' : ''}">${dt.getDate()}</div>
+              <div class="text-[10px] text-muted uppercase mt-0.5">${DAYS_SHORT[dt.getDay()]}</div>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1 text-xs">
+              ${evs.map(e => `<div data-act="open-detail" data-type="event" data-id="${e.id}" class="cursor-pointer truncate"><span style="color:${e.color || '#34C48A'}">●</span> ${e.time ? e.time + ' | ' : ''}${escHtml(e.title)}</div>`).join('')}
+              ${tks.map(t => `<div data-act="open-detail" data-type="task" data-id="${t.id}" class="cursor-pointer truncate text-muted"><span class="text-accent">[ ]</span> ${escHtml(t.title)}</div>`).join('')}
+              ${note ? `<div data-act="open-detail" data-type="note" data-id="${note.id}" class="text-[11px] text-muted italic truncate cursor-pointer">✎ ${escHtml(stripHtml(note.content))}</div>` : ''}
+              ${(!evs.length && !tks.length && !note) ? '<div class="text-[11px] text-muted/50">—</div>' : ''}
+            </div>
+          </div>`;
+      };
+
+      return `
+        <div class="max-w-[960px] mx-auto p-3 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-app pb-2">
+            <div>
+              <span class="text-lg font-bold">Week ${weekNum}</span>
+              <span class="text-xs text-muted ml-2">${formatShortDate(days[0])} — ${formatShortDate(days[6])}</span>
+            </div>
+            <div class="flex items-center gap-1 text-xs">
+              <button data-act="agenda-shift" data-dir="-7" class="px-2.5 py-1 rounded border border-app hover:bg-white/5">◀ PREV</button>
+              <button data-act="agenda-today" class="px-2.5 py-1 rounded border border-app hover:bg-white/5">HOY</button>
+              <button data-act="agenda-shift" data-dir="7" class="px-2.5 py-1 rounded border border-app hover:bg-white/5">NEXT ▶</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Página izquierda -->
+            <div class="bg-panel border border-app rounded-xl overflow-hidden">
+              <div class="grid grid-cols-2 gap-3 p-3 border-b border-app bg-panel-2/50">
+                <div class="space-y-1.5">
+                  <div class="text-[10px] text-muted uppercase tracking-wider font-semibold">WEEKLY GOAL</div>
+                  ${goals.map(g => `
+                    <div class="flex items-center gap-1.5 text-xs">
+                      <button data-act="toggle-wgoal" data-id="${g.id}" class="text-accent">${g.done ? '[✓]' : '[ ]'}</button>
+                      <span class="flex-1 truncate ${g.done ? 'line-through text-muted' : ''}">${escHtml(g.text)}</span>
+                      <button data-act="del-wgoal" data-id="${g.id}" class="text-muted hover:text-over">×</button>
+                    </div>`).join('')}
+                  <div class="flex gap-1 pt-1">
+                    <input id="wgoal-input" type="text" placeholder="+ meta..." class="flex-1 px-1.5 py-0.5 rounded text-xs" />
+                    <button data-act="add-wgoal" class="px-2 py-0.5 rounded bg-[var(--accent-dim)] text-accent text-xs">+</button>
+                  </div>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="text-[10px] text-muted uppercase tracking-wider font-semibold">PERIOD LOG</div>
+                  <textarea id="period-log-input" rows="4" placeholder="Resumen de la semana..." class="w-full p-1.5 rounded text-xs resize-none">${escHtml(log)}</textarea>
+                </div>
+              </div>
+              ${days.slice(0, 3).map(renderDayBox).join('')}
+            </div>
+
+            <!-- Página derecha -->
+            <div class="bg-panel border border-app rounded-xl overflow-hidden">
+              ${days.slice(3, 7).map(renderDayBox).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 10. NOTAS, HÁBITOS Y TAGS & FILTROS
+    // =========================================================================
+    function renderNotesView() {
+      const notes = [...state.data.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+      const taskNotes = state.data.tasks.filter(t => stripHtml(t.note).length > 0);
+
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-muted uppercase tracking-wider">notas (${notes.length})</span>
+            <button data-act="create-note" class="px-2.5 py-1 rounded-md text-xs font-semibold" style="background:var(--accent-dim); color:var(--accent);">+ Nueva nota</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${notes.map(n => `
+              <div data-act="open-detail" data-type="note" data-id="${n.id}" data-ctx-type="note" data-ctx-id="${n.id}"
+                   class="p-3 rounded-lg bg-panel border border-app hover:border-[var(--accent)] cursor-pointer space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold truncate">${n.pinned ? '📌 ' : ''}${escHtml(n.title || 'Sin título')}</span>
+                  ${n.date ? `<span class="text-[11px] text-muted shrink-0">${formatShortDate(n.date)}</span>` : ''}
+                </div>
+                <div class="text-xs text-muted line-clamp-2">${escHtml(stripHtml(n.content) || 'Sin contenido...')}</div>
+                <div class="flex flex-wrap gap-1 pt-1">
+                  ${(n.tags || []).map(g => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-panel-2 text-muted">#${escHtml(g)}</span>`).join('')}
+                </div>
+              </div>`).join('')}
+          </div>
+
+          ${taskNotes.length ? `
+            <div class="space-y-2 pt-3 border-t border-app">
+              <div class="text-xs text-muted uppercase tracking-wider">notas vinculadas a tareas (${taskNotes.length})</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${taskNotes.map(t => `
+                  <div data-act="open-detail" data-type="task" data-id="${t.id}" class="p-3 rounded-lg bg-panel border border-app hover:border-[var(--accent)] cursor-pointer space-y-1">
+                    <div class="text-xs font-semibold text-accent truncate">✓ ${escHtml(t.title)}</div>
+                    <div class="text-xs text-muted line-clamp-2">${escHtml(stripHtml(t.note))}</div>
+                  </div>`).join('')}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
+
+    function renderHabitsView() {
+      const today = getTodayStr();
+      const y = state.habitYear;
+      const m = state.habitMonth;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const habits = state.data.habits;
+
+      const doneToday = habits.filter(h => h.logs && h.logs[today]).length;
+      let monthChecks = 0;
+      const monthTotal = habits.length * daysInMonth;
+      habits.forEach(h => {
+        for (let d = 1; d <= daysInMonth; d++) {
+          const ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
+          if (h.logs && h.logs[ds]) monthChecks++;
+        }
+      });
+      const monthPct = monthTotal ? Math.round((monthChecks / monthTotal) * 100) : 0;
+
+      // Mapa de calor anual (últimas 24 semanas compactas)
+      let heatCells = '';
+      const endD = getTodayStr();
+      for (let i = 167; i >= 0; i--) {
+        const ds = addDays(endD, -i);
+        const cnt = habits.filter(h => h.logs && h.logs[ds]).length;
+        const ratio = habits.length ? cnt / habits.length : 0;
+        const opacity = ratio === 0 ? 0.08 : ratio < 0.5 ? 0.35 : ratio < 1 ? 0.65 : 1;
+        heatCells += `<span title="${ds}: ${cnt}/${habits.length}" class="w-2.5 h-2.5 rounded-[2px]" style="background:var(--accent); opacity:${opacity};"></span>`;
+      }
+
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-5">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="p-3 rounded-lg bg-panel border border-app">
+              <div class="text-lg font-bold">${habits.length}</div>
+              <div class="text-[11px] text-muted">Hábitos activos</div>
+            </div>
+            <div class="p-3 rounded-lg bg-panel border border-app">
+              <div class="text-lg font-bold text-accent">${doneToday}/${habits.length}</div>
+              <div class="text-[11px] text-muted">Hoy completados</div>
+            </div>
+            <div class="p-3 rounded-lg bg-panel border border-app">
+              <div class="text-lg font-bold">${monthPct}%</div>
+              <div class="text-[11px] text-muted">Mes actual</div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-lg bg-panel border border-app space-y-2">
+            <div class="text-xs text-muted">Actividad reciente</div>
+            <div class="flex flex-wrap gap-1">${heatCells}</div>
+          </div>
+
+          <div class="p-3 rounded-lg bg-panel border border-app space-y-3 overflow-x-auto">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs font-semibold">
+                <button data-act="habit-month" data-dir="-1" class="px-1.5 py-0.5 rounded border border-app">&lt;</button>
+                <span class="uppercase">${MONTHS_SHORT[m]} ${y}</span>
+                <button data-act="habit-month" data-dir="1" class="px-1.5 py-0.5 rounded border border-app">&gt;</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <input id="new-habit-input" type="text" placeholder="Nuevo hábito..." class="px-2 py-1 rounded text-xs w-36" />
+                <button data-act="add-habit" class="px-2.5 py-1 rounded text-xs font-semibold" style="background:var(--accent-dim); color:var(--accent);">+</button>
+              </div>
+            </div>
+
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="text-[10px] text-muted border-b border-app">
+                  <th class="text-left py-1 pr-2">Hábito</th>
+                  ${Array.from({ length: daysInMonth }, (_, i) => `<th class="px-0.5 text-center">${i + 1}</th>`).join('')}
+                  <th class="pl-2 text-right">%</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${habits.map(h => {
+                  let cnt = 0;
+                  let tds = '';
+                  for (let d = 1; d <= daysInMonth; d++) {
+                    const ds = y + '-' + pad2(m + 1) + '-' + pad2(d);
+                    const ok = !!(h.logs && h.logs[ds]);
+                    if (ok) cnt++;
+                    tds += `<td class="px-0.5 py-1 text-center">
+                      <button data-act="toggle-habit" data-id="${h.id}" data-date="${ds}" class="w-3.5 h-3.5 rounded-full inline-block ${ok ? 'bg-[var(--accent)]' : 'bg-panel-2 border border-app'}"></button>
+                    </td>`;
+                  }
+                  const pct = Math.round((cnt / daysInMonth) * 100);
+                  return `<tr class="border-b border-app/50">
+                    <td class="py-1.5 pr-2 whitespace-nowrap">
+                      <span>${escHtml(h.icon || '•')} ${escHtml(h.name)}</span>
+                      <button data-act="del-habit" data-id="${h.id}" class="ml-1 text-muted hover:text-over text-[10px]">×</button>
+                    </td>
+                    ${tds}
+                    <td class="pl-2 text-right text-muted">${pct}%</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function renderTagsView() {
+      const tf = state.tagFilter;
+      const allTags = getAllTags();
+
+      const matchTags = (itemTags) => {
+        if (!tf.selected.length) return true;
+        const set = new Set(itemTags || []);
+        return tf.mode === 'AND'
+          ? tf.selected.every(g => set.has(g))
+          : tf.selected.some(g => set.has(g));
+      };
+
+      const tasks = (tf.type === 'all' || tf.type === 'task') ? state.data.tasks.filter(t => {
+        if (tf.status === 'open' && t.done) return false;
+        if (tf.status === 'done' && !t.done) return false;
+        if (tf.priority !== 'all' && t.priority !== tf.priority) return false;
+        if (tf.projectId !== 'all' && t.projectId !== tf.projectId) return false;
+        return matchTags(t.tags);
+      }) : [];
+
+      const notes = (tf.type === 'all' || tf.type === 'note') ? state.data.notes.filter(n => {
+        if (tf.projectId !== 'all' && n.projectId !== tf.projectId) return false;
+        return matchTags(n.tags);
+      }) : [];
+
+      return `
+        <div class="max-w-[860px] mx-auto p-3 sm:p-5 space-y-4">
+          <div class="p-3 rounded-lg bg-panel border border-app space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${allTags.map(tag => {
+                const on = tf.selected.includes(tag);
+                return `<button data-act="tf-toggle-tag" data-tag="${escHtml(tag)}" class="px-2 py-1 rounded text-xs border ${on ? 'border-[var(--accent)] bg-[var(--accent-dim)] text-accent' : 'border-app bg-panel-2 text-muted'}">#${escHtml(tag)}</button>`;
+              }).join('') || '<span class="text-xs text-muted">No hay tags aún.</span>'}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-app">
+              <button data-act="tf-mode" class="px-2 py-1 rounded border border-app bg-panel-2">Modo: <b class="text-accent">${tf.mode === 'AND' ? 'Y (todos)' : 'O (alguno)'}</b></button>
+              <select id="tf-type" class="px-2 py-1 rounded">
+                <option value="all" ${tf.type === 'all' ? 'selected' : ''}>Todo</option>
+                <option value="task" ${tf.type === 'task' ? 'selected' : ''}>Solo Tareas</option>
+                <option value="note" ${tf.type === 'note' ? 'selected' : ''}>Solo Notas</option>
+              </select>
+              <select id="tf-priority" class="px-2 py-1 rounded">
+                <option value="all" ${tf.priority === 'all' ? 'selected' : ''}>Prioridad: todas</option>
+                <option value="high" ${tf.priority === 'high' ? 'selected' : ''}>!!! Alta</option>
+                <option value="medium" ${tf.priority === 'medium' ? 'selected' : ''}>!! Media</option>
+                <option value="low" ${tf.priority === 'low' ? 'selected' : ''}>! Baja</option>
+              </select>
+              <select id="tf-status" class="px-2 py-1 rounded">
+                <option value="open" ${tf.status === 'open' ? 'selected' : ''}>Pendientes</option>
+                <option value="done" ${tf.status === 'done' ? 'selected' : ''}>Completadas</option>
+                <option value="all" ${tf.status === 'all' ? 'selected' : ''}>Todas</option>
+              </select>
+              <select id="tf-project" class="px-2 py-1 rounded">
+                <option value="all">Todos los proyectos</option>
+                ${state.data.projects.map(p => `<option value="${p.id}" ${tf.projectId === p.id ? 'selected' : ''}>${escHtml(p.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            ${tasks.map(t => renderTaskRowHtml(t)).join('')}
+            ${notes.map(n => `
+              <div data-act="open-detail" data-type="note" data-id="${n.id}" class="p-2.5 rounded-md bg-panel border border-app hover:border-[var(--accent)] cursor-pointer text-xs">
+                <span class="font-semibold">✎ ${escHtml(n.title || 'Sin título')}</span>
+                <span class="text-muted ml-2">${escHtml(stripHtml(n.content).slice(0, 80))}</span>
+              </div>`).join('')}
+            ${(!tasks.length && !notes.length) ? '<div class="text-xs text-muted py-6 text-center">Sin resultados para estos filtros.</div>' : ''}
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 11. PANEL LATERAL DERECHO Y EDITOR DE DETALLE
+    // =========================================================================
+    function renderRightPanel() {
+      const panel = document.getElementById('right-panel');
+      const body = document.getElementById('right-panel-body');
+      const toggleBtn = document.getElementById('right-panel-toggle-btn');
+      if (!panel || !body) return;
+
+      if (state.rightOpen && !isMobile()) {
+        panel.classList.remove('hidden');
+        panel.classList.add('flex');
+        toggleBtn?.classList.add('text-accent');
+      } else {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        toggleBtn?.classList.remove('text-accent');
+        return;
+      }
+
+      document.querySelectorAll('.rtab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.rightTab;
+        btn.className = 'rtab-btn px-2 py-1 rounded text-xs ' + (active ? 'bg-[var(--accent-dim)] text-accent font-semibold' : 'text-muted hover:text-app');
+      });
+
+      if (state.rightTab === 'tasks') {
+        const tasks = state.data.tasks.filter(t => !t.done && !isPrivateProject(t.projectId));
+        body.innerHTML = `
+          <div class="text-[11px] text-muted mb-2">Arrastra cualquier tarea al calendario</div>
+          <div class="space-y-1">${tasks.map(t => renderTaskRowHtml(t)).join('')}</div>`;
+      } else if (state.rightTab === 'day' || state.rightTab === '3days') {
+        const count = state.rightTab === 'day' ? 1 : 3;
+        const days = [];
+        for (let i = 0; i < count; i++) days.push(addDays(state.rightDate, i));
+        body.innerHTML = `
+          <div class="flex items-center justify-between mb-3 text-xs">
+            <span class="font-semibold">${formatShortDate(state.rightDate)}</span>
+            <div class="flex gap-1">
+              <button data-act="right-shift" data-dir="${-count}" class="px-2 py-0.5 rounded border border-app">&lt;</button>
+              <button data-act="right-today" class="px-2 py-0.5 rounded border border-app">hoy</button>
+              <button data-act="right-shift" data-dir="${count}" class="px-2 py-0.5 rounded border border-app">&gt;</button>
+            </div>
+          </div>
+          <div class="space-y-3">
+            ${days.map(d => {
+              const evs = state.data.events.filter(e => e.date === d);
+              const tks = state.data.tasks.filter(t => !t.done && t.date === d);
+              return `
+                <div data-drop-date="${d}" class="p-2 rounded-lg bg-panel-2/60 border border-app space-y-1">
+                  <div class="text-xs font-semibold text-accent border-b border-app pb-1">${formatShortDate(d)}</div>
+                  ${evs.map(renderEventRowHtml).join('')}
+                  ${tks.map(t => renderTaskRowHtml(t)).join('')}
+                  ${(!evs.length && !tks.length) ? '<div class="text-[11px] text-muted py-1">Vacío</div>' : ''}
+                </div>`;
+            }).join('')}
+          </div>`;
+      } else {
+        body.innerHTML = renderDetailEditorHtml(state.selectedItem);
+      }
+    }
+
+    function renderRichToolbarHtml() {
+      const btns = [
+        ['formatBlock', 'H3', 'H'],
+        ['bold', null, '<b>B</b>'],
+        ['italic', null, '<i>I</i>'],
+        ['underline', null, '<u>U</u>'],
+        ['strikeThrough', null, '<s>S</s>'],
+        ['hiliteColor', 'rgba(210,153,34,0.35)', 'ab'],
+        ['insertUnorderedList', null, '•']
+      ];
+      return `
+        <div class="flex items-center gap-1 flex-wrap p-1 rounded-t-lg bg-panel border border-b-0 border-app text-xs">
+          ${btns.map(([cmd, val, lbl]) => `<button type="button" data-act="rich-cmd" data-cmd="${cmd}" data-val="${val || ''}" class="px-2 py-0.5 rounded hover:bg-white/10">${lbl}</button>`).join('')}
+          <button type="button" data-act="rich-code" class="px-2 py-0.5 rounded hover:bg-white/10 font-mono">&lt;/&gt;</button>
+        </div>`;
+    }
+
+    function renderDetailEditorHtml(sel) {
+      if (!sel) return '<div class="text-xs text-muted py-6 text-center">Selecciona una tarea, evento o nota para editar.</div>';
+      const { type, id } = sel;
+      const item = type === 'task'
+        ? state.data.tasks.find(x => x.id === id)
+        : type === 'event'
+          ? state.data.events.find(x => x.id === id)
+          : state.data.notes.find(x => x.id === id);
+
+      if (!item) return '<div class="text-xs text-muted py-6 text-center">Elemento no encontrado.</div>';
+
+      const projOpts = `<option value="">Sin proyecto</option>` + state.data.projects.map(p => `<option value="${p.id}" ${item.projectId === p.id ? 'selected' : ''}>${escHtml(p.name)}</option>`).join('');
+
+      if (type === 'task') {
+        return `
+          <div class="space-y-3 text-xs" data-detail-type="task" data-detail-id="${item.id}">
+            <div class="flex items-center gap-2">
+              <button data-act="toggle-task" data-id="${item.id}" class="text-base text-accent">${item.done ? '[✓]' : '[ ]'}</button>
+              <input id="det-title" type="text" value="${escHtml(item.title)}" class="flex-1 px-2 py-1.5 rounded-md font-semibold text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Schedule</label>
+                <select id="det-schedule" class="w-full px-2 py-1 rounded">
+                  <option value="inbox" ${item.schedule === 'inbox' ? 'selected' : ''}>Inbox</option>
+                  <option value="planned" ${item.schedule === 'planned' ? 'selected' : ''}>Planificada</option>
+                  <option value="anytime" ${item.schedule === 'anytime' ? 'selected' : ''}>Cuando sea</option>
+                  <option value="someday" ${item.schedule === 'someday' ? 'selected' : ''}>Algún día</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Fecha</label>
+                <input id="det-date" type="date" value="${item.date || ''}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Hora</label>
+                <input id="det-time" type="time" value="${item.time || ''}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Duración (min)</label>
+                <input id="det-duration" type="number" min="15" step="15" value="${item.duration || 60}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Fecha límite</label>
+                <input id="det-deadline" type="date" value="${item.deadline || ''}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Prioridad</label>
+                <select id="det-priority" class="w-full px-2 py-1 rounded">
+                  <option value="none" ${item.priority === 'none' ? 'selected' : ''}>Ninguna</option>
+                  <option value="high" ${item.priority === 'high' ? 'selected' : ''}>!!! Alta</option>
+                  <option value="medium" ${item.priority === 'medium' ? 'selected' : ''}>!! Media</option>
+                  <option value="low" ${item.priority === 'low' ? 'selected' : ''}>! Baja</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Proyecto</label>
+                <select id="det-project" class="w-full px-2 py-1 rounded">${projOpts}</select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Tags (coma)</label>
+                <input id="det-tags" type="text" value="${escHtml((item.tags || []).join(', '))}" class="w-full px-2 py-1 rounded" />
+              </div>
+            </div>
+
+            <!-- Subtareas -->
+            <div class="space-y-1.5 pt-2 border-t border-app">
+              <div class="text-[10px] text-muted uppercase">Subtareas</div>
+              ${(item.subtasks || []).map(st => `
+                <div class="flex items-center gap-1.5">
+                  <button data-act="toggle-subtask" data-tid="${item.id}" data-sid="${st.id}" class="text-accent">${st.done ? '[✓]' : '[ ]'}</button>
+                  <span class="flex-1 ${st.done ? 'line-through text-muted' : ''}">${escHtml(st.text)}</span>
+                  <button data-act="del-subtask" data-tid="${item.id}" data-sid="${st.id}" class="text-muted hover:text-over">×</button>
+                </div>`).join('')}
+              <div class="flex gap-1">
+                <input id="det-subtask-input" type="text" placeholder="+ nueva subtarea..." class="flex-1 px-2 py-1 rounded" />
+                <button data-act="add-subtask" data-tid="${item.id}" class="px-2.5 py-1 rounded bg-[var(--accent-dim)] text-accent">+</button>
+              </div>
+            </div>
+
+            <!-- Nota enriquecida -->
+            <div class="pt-2 border-t border-app">
+              <div class="text-[10px] text-muted uppercase mb-1">Nota</div>
+              ${renderRichToolbarHtml()}
+              <div id="det-rich" contenteditable="true" data-placeholder="Escribe notas..." class="rich-editor rounded-t-none">${item.note || ''}</div>
+            </div>
+
+            <!-- Imagen adjunta -->
+            <div class="pt-2 border-t border-app space-y-2">
+              <label class="inline-block px-2.5 py-1 rounded border border-app hover:bg-white/5 cursor-pointer">
+                📎 Adjuntar imagen
+                <input id="det-image-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              ${item.image ? `<div class="relative"><img src="${item.image}" class="w-full rounded-lg border border-app" /><button data-act="remove-image" class="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-over text-[10px]">✕</button></div>` : ''}
+            </div>
+
+            <div class="pt-2 border-t border-app flex justify-between">
+              <button data-act="delete-item" data-type="task" data-id="${item.id}" class="px-2.5 py-1 rounded border border-app text-over hover:bg-white/5">Eliminar</button>
+              <button data-act="save-detail" class="px-3 py-1 rounded font-semibold" style="background:var(--accent); color:#0D1117;">Guardar</button>
+            </div>
+          </div>`;
+      }
+
+      if (type === 'event') {
+        return `
+          <div class="space-y-3 text-xs" data-detail-type="event" data-detail-id="${item.id}">
+            <input id="det-title" type="text" value="${escHtml(item.title)}" class="w-full px-2 py-1.5 rounded-md font-semibold text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Fecha</label>
+                <input id="det-date" type="date" value="${item.date || ''}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Hora (vacío = todo día)</label>
+                <input id="det-time" type="time" value="${item.time || ''}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Duración (min)</label>
+                <input id="det-duration" type="number" min="15" step="15" value="${item.duration || 60}" class="w-full px-2 py-1 rounded" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-muted mb-0.5">Color</label>
+                <input id="det-color" type="color" value="${item.color || '#58A6FF'}" class="w-full h-7 rounded p-0.5" />
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] text-muted uppercase mb-1">Nota</div>
+              ${renderRichToolbarHtml()}
+              <div id="det-rich" contenteditable="true" data-placeholder="Detalles del evento..." class="rich-editor rounded-t-none">${item.note || ''}</div>
+            </div>
+            <div class="pt-2 border-t border-app flex justify-between">
+              <button data-act="delete-item" data-type="event" data-id="${item.id}" class="px-2.5 py-1 rounded border border-app text-over hover:bg-white/5">Eliminar</button>
+              <button data-act="save-detail" class="px-3 py-1 rounded font-semibold" style="background:var(--accent); color:#0D1117;">Guardar</button>
+            </div>
+          </div>`;
+      }
+
+      // Note
+      return `
+        <div class="space-y-3 text-xs" data-detail-type="note" data-detail-id="${item.id}">
+          <input id="det-title" type="text" value="${escHtml(item.title)}" placeholder="Título" class="w-full px-2 py-1.5 rounded-md font-semibold text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-muted mb-0.5">Fecha</label>
+              <input id="det-date" type="date" value="${item.date || ''}" class="w-full px-2 py-1 rounded" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-muted mb-0.5">Tags (coma)</label>
+              <input id="det-tags" type="text" value="${escHtml((item.tags || []).join(', '))}" class="w-full px-2 py-1 rounded" />
+            </div>
+          </div>
+          <div>
+            ${renderRichToolbarHtml()}
+            <div id="det-rich" contenteditable="true" data-placeholder="Escribe tu nota..." class="rich-editor rounded-t-none">${item.content || ''}</div>
+          </div>
+          <div class="pt-2 border-t border-app space-y-2">
+            <label class="inline-block px-2.5 py-1 rounded border border-app hover:bg-white/5 cursor-pointer">
+              📎 Adjuntar imagen
+              <input id="det-image-input" type="file" accept="image/*" class="hidden" />
+            </label>
+            ${item.image ? `<div class="relative"><img src="${item.image}" class="w-full rounded-lg border border-app" /><button data-act="remove-image" class="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-over text-[10px]">✕</button></div>` : ''}
+          </div>
+          <div class="pt-2 border-t border-app flex justify-between">
+            <button data-act="delete-item" data-type="note" data-id="${item.id}" class="px-2.5 py-1 rounded border border-app text-over hover:bg-white/5">Eliminar</button>
+            <button data-act="save-detail" class="px-3 py-1 rounded font-semibold" style="background:var(--accent); color:#0D1117;">Guardar</button>
+          </div>
+        </div>`;
+    }
+
+    function openDetail(type, id) {
+      state.selectedItem = { type, id };
+      if (isMobile()) {
+        const modal = document.getElementById('mobile-detail-modal');
+        const body = document.getElementById('mobile-detail-body');
+        const title = document.getElementById('mobile-detail-title');
+        if (modal && body) {
+          const wasHidden = modal.classList.contains('hidden');
+          title.textContent = type === 'task' ? 'Tarea' : type === 'event' ? 'Evento' : 'Nota';
+          body.innerHTML = renderDetailEditorHtml(state.selectedItem);
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          if (wasHidden) pushAppHistory('mobile-detail');
+        }
+      } else {
+        const wasClosed = !state.rightOpen;
+        state.rightOpen = true;
+        state.rightTab = 'detail';
+        renderRightPanel();
+        if (wasClosed) pushAppHistory('right-panel');
+      }
+    }
+
+    function saveDetailFromDom() {
+      const wrap = document.querySelector('[data-detail-type]');
+      if (!wrap) return;
+      const type = wrap.dataset.detailType;
+      const id = wrap.dataset.detailId;
+      const val = (sel) => document.getElementById(sel)?.value || '';
+      const rich = document.getElementById('det-rich')?.innerHTML || '';
+      const parseTags = (s) => s.split(',').map(x => x.trim().replace(/^#/, '').toLowerCase()).filter(Boolean);
+
+      if (type === 'task') {
+        const t = state.data.tasks.find(x => x.id === id);
+        if (!t) return;
+        t.title = val('det-title').trim() || t.title;
+        t.schedule = val('det-schedule');
+        t.date = val('det-date');
+        if (t.date && t.schedule === 'inbox') t.schedule = 'planned';
+        t.time = val('det-time');
+        t.duration = Math.max(15, parseInt(val('det-duration'), 10) || 60);
+        t.deadline = val('det-deadline');
+        t.priority = val('det-priority');
+        t.projectId = val('det-project');
+        t.tags = parseTags(val('det-tags'));
+        t.note = rich;
+      } else if (type === 'event') {
+        const e = state.data.events.find(x => x.id === id);
+        if (!e) return;
+        e.title = val('det-title').trim() || e.title;
+        e.date = val('det-date') || getTodayStr();
+        e.time = val('det-time');
+        e.duration = Math.max(15, parseInt(val('det-duration'), 10) || 60);
+        e.color = val('det-color') || '#58A6FF';
+        e.note = rich;
+      } else if (type === 'note') {
+        const n = state.data.notes.find(x => x.id === id);
+        if (!n) return;
+        n.title = val('det-title').trim() || 'Sin título';
+        n.date = val('det-date');
+        n.tags = parseTags(val('det-tags'));
+        n.content = rich;
+        n.updatedAt = Date.now();
+      }
+      saveState();
+      renderAll();
+      showToast('Guardado');
+    }
+
+    // =========================================================================
+    // 12. BARRA INFERIOR (CAPTURA RÁPIDA + LENGUAJE NATURAL)
+    // =========================================================================
+    function renderQuickAddUI() {
+      const exp = document.getElementById('qa-expanded');
+      if (exp) exp.classList.toggle('hidden', !state.qaExpanded);
+
+      document.querySelectorAll('.qa-type-btn').forEach(btn => {
+        const active = btn.dataset.type === state.qaType;
+        btn.style.background = active ? 'var(--accent-dim)' : 'var(--panel-2)';
+        btn.style.color = active ? 'var(--accent)' : 'var(--muted)';
+        btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+      });
+
+      const projSel = document.getElementById('qa-project');
+      if (projSel) {
+        const cur = projSel.value;
+        projSel.innerHTML = `<option value="">Sin proyecto</option>` + state.data.projects.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
+        if (cur) projSel.value = cur;
+        else if (state.view === 'project' && state.activeProjectId) projSel.value = state.activeProjectId;
+      }
+    }
+
+    function updateNlpPreview() {
+      const inp = document.getElementById('qa-input');
+      const chips = document.getElementById('qa-nlp-chips');
+      if (!inp || !chips) return;
+      const parsed = parseNLP(inp.value);
+      const list = [];
+      if (parsed.date) list.push('📅 ' + formatShortDate(parsed.date));
+      if (parsed.time) list.push('◷ ' + parsed.time);
+      if (parsed.priority !== 'none') list.push(parsed.priority === 'high' ? '!!!' : parsed.priority === 'medium' ? '!!' : '!');
+      parsed.tags.forEach(g => list.push('#' + g));
+      chips.innerHTML = list.map(c => `<span class="px-1.5 py-0.5 rounded bg-[var(--accent-dim)] text-accent text-[11px]">${escHtml(c)}</span>`).join('');
+    }
+
+    function submitQuickAdd() {
+      const inp = document.getElementById('qa-input');
+      if (!inp) return;
+      const raw = inp.value.trim();
+      if (!raw) return;
+
+      const nlp = parseNLP(raw);
+      const title = nlp.title || raw;
+      const manualDate = document.getElementById('qa-date')?.value || '';
+      const manualTime = document.getElementById('qa-time')?.value || '';
+      const manualDeadline = document.getElementById('qa-deadline')?.value || '';
+      const manualProj = document.getElementById('qa-project')?.value || (state.view === 'project' ? state.activeProjectId : '');
+      const manualPrio = document.getElementById('qa-priority')?.value || 'none';
+      const manualSched = document.getElementById('qa-schedule')?.value || 'today';
+      const manualTags = (document.getElementById('qa-tags')?.value || '')
+        .split(/[\s,]+/).map(x => x.replace(/^#/, '').toLowerCase()).filter(Boolean);
+
+      const tags = Array.from(new Set([...nlp.tags, ...manualTags]));
+      const time = nlp.time || manualTime;
+      const priority = nlp.priority !== 'none' ? nlp.priority : manualPrio;
+
+      let date = nlp.date || manualDate;
+      let schedule = nlp.schedule || manualSched;
+      if (!date && schedule === 'today') {
+        date = state.selectedDate || getTodayStr();
+        schedule = 'planned';
+      } else if (date) {
+        schedule = 'planned';
+      }
+
+      if (state.qaType === 'event') {
+        state.data.events.push({
+          id: uid('e'),
+          title,
+          date: date || state.selectedDate || getTodayStr(),
+          time,
+          duration: 60,
+          color: '#58A6FF',
+          note: '',
+          tags,
+          projectId: manualProj
+        });
+        showToast('Evento agregado');
+      } else if (state.qaType === 'note') {
+        state.data.notes.push({
+          id: uid('n'),
+          title,
+          date: date || '',
+          isDaily: false,
+          content: '',
+          tags,
+          projectId: manualProj,
+          pinned: false,
+          image: '',
+          updatedAt: Date.now()
+        });
+        showToast('Nota agregada');
+      } else {
+        state.data.tasks.push({
+          id: uid('t'),
+          title,
+          schedule,
+          date,
+          time,
+          duration: 60,
+          deadline: manualDeadline,
+          priority,
+          projectId: manualProj,
+          tags,
+          subtasks: [],
+          note: '',
+          image: '',
+          done: false,
+          order: state.data.tasks.length,
+          color: '#34C48A'
+        });
+        showToast('Tarea agregada');
+      }
+
+      inp.value = '';
+      ['qa-date', 'qa-time', 'qa-deadline', 'qa-tags'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      updateNlpPreview();
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 13. MENÚ CONTEXTUAL, PORTAPAPELES Y BUSCADOR
+    // =========================================================================
+    function showContextMenu(type, id, x, y) {
+      const menu = document.getElementById('context-menu');
+      if (!menu) return;
+      const wasHidden = menu.classList.contains('hidden');
+      menu.innerHTML = `
+        <button data-act="ctx-edit" data-type="${type}" data-id="${id}" class="w-full text-left px-3 py-1.5 hover:bg-[var(--hover)]">✎ Editar</button>
+        ${type !== 'note' ? `<button data-act="ctx-copy" data-type="${type}" data-id="${id}" class="w-full text-left px-3 py-1.5 hover:bg-[var(--hover)]">📋 Copiar</button>` : ''}
+        <button data-act="ctx-dup" data-type="${type}" data-id="${id}" class="w-full text-left px-3 py-1.5 hover:bg-[var(--hover)]">⧉ Duplicar</button>
+        ${type !== 'note' ? `
+          <div class="px-3 py-1.5 flex items-center gap-1.5 border-t border-app mt-1">
+            ${['#34C48A', '#58A6FF', '#D29922', '#FF7B72', '#BC8CFF'].map(c => `<button data-act="ctx-color" data-type="${type}" data-id="${id}" data-color="${c}" class="w-4 h-4 rounded-full" style="background:${c}"></button>`).join('')}
+          </div>` : ''}
+        <button data-act="delete-item" data-type="${type}" data-id="${id}" class="w-full text-left px-3 py-1.5 text-over hover:bg-[var(--hover)] border-t border-app mt-1">🗑 Eliminar</button>
+      `;
+      menu.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+      menu.style.top = Math.min(y, window.innerHeight - 210) + 'px';
+      menu.classList.remove('hidden');
+      if (wasHidden) pushAppHistory('context-menu');
+    }
+
+    function hideContextMenu() {
+      document.getElementById('context-menu')?.classList.add('hidden');
+    }
+
+    function copyItemToClipboard(type, id) {
+      const src = type === 'task'
+        ? state.data.tasks.find(x => x.id === id)
+        : state.data.events.find(x => x.id === id);
+      if (!src) return;
+      state.clipboard = { type, data: JSON.parse(JSON.stringify(src)) };
+      renderTopbar();
+      renderMain();
+      showToast('Copiado al portapapeles');
+    }
+
+    function pasteClipboardToDate(dateStr) {
+      if (!state.clipboard) return;
+      const clone = JSON.parse(JSON.stringify(state.clipboard.data));
+      clone.id = uid(state.clipboard.type === 'task' ? 't' : 'e');
+      clone.date = dateStr;
+      if (state.clipboard.type === 'task') {
+        clone.done = false;
+        clone.schedule = 'planned';
+        state.data.tasks.push(clone);
+      } else {
+        state.data.events.push(clone);
+      }
+      saveState();
+      renderAll();
+      showToast('Pegado en ' + formatShortDate(dateStr));
+    }
+
+    function renderSearchResults(query) {
+      const box = document.getElementById('search-results');
+      if (!box) return;
+      const q = (query || '').trim().toLowerCase();
+      if (!q) {
+        box.innerHTML = '<div class="text-xs text-muted p-4 text-center">Escribe para buscar tareas, eventos, notas o #tags...</div>';
+        return;
+      }
+      const isTag = q.startsWith('#');
+      const term = isTag ? q.slice(1) : q;
+
+      const match = (title, tags, extra) => isTag
+        ? (tags || []).some(g => g.includes(term))
+        : (title || '').toLowerCase().includes(term) || (extra || '').toLowerCase().includes(term) || (tags || []).some(g => g.includes(term));
+
+      const tks = state.data.tasks.filter(t => match(t.title, t.tags, stripHtml(t.note))).slice(0, 8);
+      const evs = state.data.events.filter(e => match(e.title, e.tags, stripHtml(e.note))).slice(0, 6);
+      const nts = state.data.notes.filter(n => match(n.title, n.tags, stripHtml(n.content))).slice(0, 6);
+
+      const row = (type, id, icon, title, sub) => `
+        <div data-act="search-pick" data-type="${type}" data-id="${id}" class="p-2 rounded-md hover:bg-[var(--hover)] cursor-pointer flex items-center justify-between gap-2 text-xs">
+          <span class="truncate">${icon} ${escHtml(title)}</span>
+          <span class="text-[11px] text-muted shrink-0">${escHtml(sub || '')}</span>
+        </div>`;
+
+      let html = '';
+      if (tks.length) html += `<div class="text-[10px] text-muted uppercase px-2">Tareas</div>` + tks.map(t => row('task', t.id, t.done ? '✓' : '☐', t.title, t.date ? formatShortDate(t.date) : t.schedule)).join('');
+      if (evs.length) html += `<div class="text-[10px] text-muted uppercase px-2 pt-2">Eventos</div>` + evs.map(e => row('event', e.id, '◷', e.title, formatShortDate(e.date))).join('');
+      if (nts.length) html += `<div class="text-[10px] text-muted uppercase px-2 pt-2">Notas</div>` + nts.map(n => row('note', n.id, '✎', n.title, n.date ? formatShortDate(n.date) : '')).join('');
+      box.innerHTML = html || '<div class="text-xs text-muted p-4 text-center">Sin coincidencias.</div>';
+    }
+
+    // =========================================================================
+    // 14. FIREBASE SYNC OPCIONAL (CARGA BAJO DEMANDA)
+    // =========================================================================
+    const fbState = { app: null, auth: null, db: null, user: null, unsub: null };
+
+    function updateSyncUI() {
+      const dot = document.getElementById('sync-dot');
+      const txt = document.getElementById('sync-status-text');
+      const email = document.getElementById('sync-user-email');
+      const loginBtn = document.getElementById('fb-login-btn');
+      const logoutBtn = document.getElementById('fb-logout-btn');
+
+      if (fbState.user) {
+        dot.className = 'w-2 h-2 rounded-full bg-[#34C48A]';
+        txt.textContent = 'Sincronizado con Firebase';
+        email.textContent = fbState.user.email || '';
+        email.classList.remove('hidden');
+        loginBtn?.classList.add('hidden');
+        logoutBtn?.classList.remove('hidden');
+      } else if (fbState.app) {
+        dot.className = 'w-2 h-2 rounded-full bg-[#D29922]';
+        txt.textContent = 'Firebase conectado — falta iniciar sesión';
+        email.classList.add('hidden');
+        loginBtn?.classList.remove('hidden');
+        logoutBtn?.classList.add('hidden');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        txt.textContent = 'Modo local (sin Firebase)';
+        email.classList.add('hidden');
+        loginBtn?.classList.add('hidden');
+        logoutBtn?.classList.add('hidden');
+      }
+    }
+
+    async function initFirebaseIfConfigured() {
+      const raw = safeStorage.get(FB_CONFIG_KEY);
+      if (!raw) return;
+      try {
+        const cfg = JSON.parse(raw);
+        if (!cfg || !cfg.apiKey) return;
+        const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+        const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+        const fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+
+        fbState.app = appMod.initializeApp(cfg);
+        fbState.auth = authMod.getAuth(fbState.app);
+        fbState.db = fsMod.getFirestore(fbState.app);
+        fbState.authMod = authMod;
+        fbState.fsMod = fsMod;
+
+        authMod.onAuthStateChanged(fbState.auth, (user) => {
+          fbState.user = user || null;
+          updateSyncUI();
+          if (user) subscribeToFirebase();
+        });
+        updateSyncUI();
+      } catch (err) {
+        console.warn('Firebase init:', err);
+      }
+    }
+
+    function subscribeToFirebase() {
+      if (!fbState.user || !fbState.db || !fbState.fsMod) return;
+      if (fbState.unsub) fbState.unsub();
+      const ref = fbState.fsMod.doc(fbState.db, 'diatask_users', fbState.user.uid);
+      fbState.unsub = fbState.fsMod.onSnapshot(ref, (snap) => {
+        if (snap.exists() && snap.data().payload) {
+          try {
+            state.data = JSON.parse(snap.data().payload);
+            safeStorage.set(STORAGE_KEY, snap.data().payload);
+            applyTheme(state.data.theme || 'dark');
+            renderAll();
+          } catch (e) {}
+        }
+      });
+    }
+
+    async function pushToFirebase() {
+      if (!fbState.user || !fbState.db || !fbState.fsMod) return;
+      try {
+        const ref = fbState.fsMod.doc(fbState.db, 'diatask_users', fbState.user.uid);
+        await fbState.fsMod.setDoc(ref, { payload: JSON.stringify(state.data), updatedAt: Date.now() });
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 15. RENDER GLOBAL Y DELEGACIÓN DE EVENTOS
+    // =========================================================================
+    function renderAll() {
+      renderSidebar();
+      renderTopbar();
+      renderMain();
+      renderRightPanel();
+      renderQuickAddUI();
+    }
+
+    function setupEvents() {
+      // Clic global delegado
+      document.addEventListener('click', (e) => {
+        const ctxMenu = document.getElementById('context-menu');
+        if (ctxMenu && !ctxMenu.contains(e.target)) hideContextMenu();
+
+        // Colapsar barra inferior si clic afuera y está vacía
+        const qaWrap = document.getElementById('quick-add-wrap');
+        const qaInput = document.getElementById('qa-input');
+        if (state.qaExpanded && qaWrap && !qaWrap.contains(e.target) && (!qaInput || !qaInput.value.trim())) {
+          state.qaExpanded = false;
+          renderQuickAddUI();
+        }
+
+        const actEl = e.target.closest('[data-act]');
+        if (!actEl) return;
+        const act = actEl.dataset.act;
+
+        if (act === 'toggle-task') {
+          e.stopPropagation();
+          const t = state.data.tasks.find(x => x.id === actEl.dataset.id);
+          if (t) { t.done = !t.done; saveState(); renderAll(); }
+        } else if (act === 'open-sidebar') {
+          document.getElementById('left-sidebar')?.classList.remove('-translate-x-full');
+          document.getElementById('mobile-backdrop')?.classList.remove('hidden');
+          pushAppHistory('sidebar');
+        } else if (act === 'close-sidebar') {
+          document.getElementById('left-sidebar')?.classList.add('-translate-x-full');
+          document.getElementById('mobile-backdrop')?.classList.add('hidden');
+        } else if (act === 'nav') {
+          recordViewChange(actEl.dataset.view, null);
+          state.view = actEl.dataset.view;
+          if (state.view === 'today') state.selectedDate = getTodayStr();
+          document.getElementById('left-sidebar')?.classList.add('-translate-x-full');
+          document.getElementById('mobile-backdrop')?.classList.add('hidden');
+          renderAll();
+        } else if (act === 'nav-project') {
+          recordViewChange('project', actEl.dataset.id);
+          state.view = 'project';
+          state.activeProjectId = actEl.dataset.id;
+          document.getElementById('left-sidebar')?.classList.add('-translate-x-full');
+          document.getElementById('mobile-backdrop')?.classList.add('hidden');
+          renderAll();
+        } else if (act === 'toggle-theme') {
+          applyTheme(state.data.theme === 'dark' ? 'light' : 'dark');
+          saveState();
+        } else if (act === 'toggle-right-panel') {
+          state.rightOpen = !state.rightOpen;
+          if (state.rightOpen) pushAppHistory('right-panel');
+          renderRightPanel();
+        } else if (act === 'right-tab') {
+          state.rightTab = actEl.dataset.tab;
+          renderRightPanel();
+        } else if (act === 'right-shift') {
+          state.rightDate = addDays(state.rightDate, parseInt(actEl.dataset.dir, 10) || 1);
+          renderRightPanel();
+        } else if (act === 'right-today') {
+          state.rightDate = getTodayStr();
+          renderRightPanel();
+        } else if (act === 'open-detail') {
+          e.stopPropagation();
+          openDetail(actEl.dataset.type, actEl.dataset.id);
+        } else if (act === 'close-mobile-detail') {
+          const m = document.getElementById('mobile-detail-modal');
+          m?.classList.add('hidden'); m?.classList.remove('flex');
+          renderAll();
+        } else if (act === 'save-detail') {
+          saveDetailFromDom();
+        } else if (act === 'delete-item') {
+          e.stopPropagation();
+          const { type, id } = actEl.dataset;
+          if (type === 'task') state.data.tasks = state.data.tasks.filter(x => x.id !== id);
+          else if (type === 'event') state.data.events = state.data.events.filter(x => x.id !== id);
+          else if (type === 'note') state.data.notes = state.data.notes.filter(x => x.id !== id);
+          if (state.selectedItem && state.selectedItem.id === id) state.selectedItem = null;
+          hideContextMenu();
+          document.getElementById('mobile-detail-modal')?.classList.add('hidden');
+          saveState();
+          renderAll();
+          showToast('Eliminado');
+        } else if (act === 'toggle-collapse') {
+          state.collapsed[actEl.dataset.key] = !state.collapsed[actEl.dataset.key];
+          renderMain();
+        } else if (act === 'create-daily-note') {
+          const n = { id: uid('n'), title: 'Nota del día', date: actEl.dataset.date, isDaily: true, content: '', tags: ['diario'], projectId: '', pinned: false, image: '', updatedAt: Date.now() };
+          state.data.notes.push(n);
+          saveState();
+          renderAll();
+          openDetail('note', n.id);
+        } else if (act === 'create-note') {
+          const n = { id: uid('n'), title: 'Nueva nota', date: '', isDaily: false, content: '', tags: [], projectId: '', pinned: false, image: '', updatedAt: Date.now() };
+          state.data.notes.push(n);
+          saveState();
+          renderAll();
+          openDetail('note', n.id);
+        } else if (act === 'toggle-habit') {
+          const h = state.data.habits.find(x => x.id === actEl.dataset.id);
+          if (h) {
+            h.logs = h.logs || {};
+            if (h.logs[actEl.dataset.date]) delete h.logs[actEl.dataset.date];
+            else h.logs[actEl.dataset.date] = true;
+            saveState();
+            renderMain();
+          }
+        } else if (act === 'add-habit') {
+          const inp = document.getElementById('new-habit-input');
+          const name = inp?.value.trim();
+          if (name) {
+            state.data.habits.push({ id: uid('h'), name, icon: '✦', logs: {} });
+            saveState();
+            renderMain();
+          }
+        } else if (act === 'del-habit') {
+          state.data.habits = state.data.habits.filter(x => x.id !== actEl.dataset.id);
+          saveState();
+          renderMain();
+        } else if (act === 'habit-month') {
+          state.habitMonth += parseInt(actEl.dataset.dir, 10);
+          if (state.habitMonth < 0) { state.habitMonth = 11; state.habitYear--; }
+          if (state.habitMonth > 11) { state.habitMonth = 0; state.habitYear++; }
+          renderMain();
+        } else if (act === 'cal-mode') {
+          state.calMode = actEl.dataset.mode;
+          renderTopbar();
+          renderMain();
+        } else if (act === 'cal-shift') {
+          const dir = parseInt(actEl.dataset.dir, 10);
+          if (state.calMode === 'month') {
+            const d = parseDateStr(state.selectedDate);
+            d.setMonth(d.getMonth() + dir);
+            state.selectedDate = toDateStr(d);
+          } else {
+            const step = state.calMode === 'day' ? 1 : state.calMode === '3days' ? 3 : 7;
+            state.selectedDate = addDays(state.selectedDate, dir * step);
+          }
+          renderMain();
+        } else if (act === 'cal-today') {
+          state.selectedDate = getTodayStr();
+          renderMain();
+        } else if (act === 'cal-select-day') {
+          state.selectedDate = actEl.dataset.date;
+          renderMain();
+        } else if (act === 'cal-cell-click') {
+          if (state.clipboard) pasteClipboardToDate(actEl.dataset.date);
+          else { state.selectedDate = actEl.dataset.date; }
+        } else if (act === 'goto-day') {
+          e.stopPropagation();
+          recordViewChange('today', null);
+          state.view = 'today';
+          state.selectedDate = actEl.dataset.date;
+          renderAll();
+        } else if (act === 'paste-to-day') {
+          e.stopPropagation();
+          pasteClipboardToDate(actEl.dataset.date);
+        } else if (act === 'clear-clipboard') {
+          state.clipboard = null;
+          renderTopbar();
+          renderMain();
+        } else if (act === 'agenda-shift') {
+          state.agendaWeekStart = addDays(state.agendaWeekStart, parseInt(actEl.dataset.dir, 10));
+          renderMain();
+        } else if (act === 'agenda-today') {
+          state.agendaWeekStart = getWeekStart(getTodayStr());
+          renderMain();
+        } else if (act === 'add-wgoal') {
+          const inp = document.getElementById('wgoal-input');
+          const text = inp?.value.trim();
+          if (text) {
+            state.data.weeklyGoals[state.agendaWeekStart] = state.data.weeklyGoals[state.agendaWeekStart] || [];
+            state.data.weeklyGoals[state.agendaWeekStart].push({ id: uid('wg'), text, done: false });
+            saveState();
+            renderMain();
+          }
+        } else if (act === 'toggle-wgoal') {
+          const g = (state.data.weeklyGoals[state.agendaWeekStart] || []).find(x => x.id === actEl.dataset.id);
+          if (g) { g.done = !g.done; saveState(); renderMain(); }
+        } else if (act === 'del-wgoal') {
+          state.data.weeklyGoals[state.agendaWeekStart] = (state.data.weeklyGoals[state.agendaWeekStart] || []).filter(x => x.id !== actEl.dataset.id);
+          saveState();
+          renderMain();
+        } else if (act === 'qa-type') {
+          state.qaType = actEl.dataset.type;
+          renderQuickAddUI();
+        } else if (act === 'qa-submit') {
+          submitQuickAdd();
+        } else if (act === 'add-subtask') {
+          const inp = document.getElementById('det-subtask-input');
+          const t = state.data.tasks.find(x => x.id === actEl.dataset.tid);
+          if (t && inp && inp.value.trim()) {
+            t.subtasks = t.subtasks || [];
+            t.subtasks.push({ id: uid('st'), text: inp.value.trim(), done: false });
+            saveState();
+            openDetail('task', t.id);
+            renderMain();
+          }
+        } else if (act === 'toggle-subtask') {
+          const t = state.data.tasks.find(x => x.id === actEl.dataset.tid);
+          const st = t && (t.subtasks || []).find(s => s.id === actEl.dataset.sid);
+          if (st) { st.done = !st.done; saveState(); openDetail('task', t.id); renderMain(); }
+        } else if (act === 'del-subtask') {
+          const t = state.data.tasks.find(x => x.id === actEl.dataset.tid);
+          if (t) {
+            t.subtasks = (t.subtasks || []).filter(s => s.id !== actEl.dataset.sid);
+            saveState();
+            openDetail('task', t.id);
+            renderMain();
+          }
+        } else if (act === 'rich-cmd') {
+          document.execCommand(actEl.dataset.cmd, false, actEl.dataset.val || null);
+        } else if (act === 'rich-code') {
+          const sel = window.getSelection();
+          if (sel && sel.toString()) document.execCommand('insertHTML', false, `<code>${escHtml(sel.toString())}</code>`);
+        } else if (act === 'remove-image') {
+          if (state.selectedItem) {
+            const list = state.selectedItem.type === 'task' ? state.data.tasks : state.data.notes;
+            const it = list.find(x => x.id === state.selectedItem.id);
+            if (it) { it.image = ''; saveState(); openDetail(state.selectedItem.type, it.id); }
+          }
+        } else if (act === 'quick-tag') {
+          e.stopPropagation();
+          recordViewChange('tags', null);
+          state.view = 'tags';
+          state.tagFilter.selected = [actEl.dataset.tag];
+          renderAll();
+        } else if (act === 'tf-toggle-tag') {
+          const tag = actEl.dataset.tag;
+          const idx = state.tagFilter.selected.indexOf(tag);
+          if (idx >= 0) state.tagFilter.selected.splice(idx, 1);
+          else state.tagFilter.selected.push(tag);
+          renderMain();
+        } else if (act === 'tf-mode') {
+          state.tagFilter.mode = state.tagFilter.mode === 'AND' ? 'OR' : 'AND';
+          renderMain();
+        } else if (act === 'open-project-modal' || act === 'edit-project') {
+          const p = act === 'edit-project' ? getProject(actEl.dataset.id) : null;
+          document.getElementById('project-modal-title').textContent = p ? 'Editar proyecto' : 'Nuevo proyecto';
+          document.getElementById('pm-id').value = p ? p.id : '';
+          document.getElementById('pm-name').value = p ? p.name : '';
+          document.getElementById('pm-icon').value = p ? (p.icon || '📁') : '📁';
+          document.getElementById('pm-color').value = p ? (p.color || '#58A6FF') : '#58A6FF';
+          document.getElementById('pm-private').checked = !!(p && p.isPrivate);
+          const m = document.getElementById('project-modal');
+          m.classList.remove('hidden'); m.classList.add('flex');
+          pushAppHistory('project-modal');
+        } else if (act === 'close-project-modal') {
+          const m = document.getElementById('project-modal');
+          m.classList.add('hidden'); m.classList.remove('flex');
+        } else if (act === 'save-project') {
+          const id = document.getElementById('pm-id').value;
+          const name = document.getElementById('pm-name').value.trim();
+          if (!name) return;
+          const icon = document.getElementById('pm-icon').value.trim() || '📁';
+          const color = document.getElementById('pm-color').value || '#58A6FF';
+          const isPrivate = document.getElementById('pm-private').checked;
+          if (id) {
+            const p = getProject(id);
+            if (p) { p.name = name; p.icon = icon; p.color = color; p.isPrivate = isPrivate; }
+          } else {
+            state.data.projects.push({ id: uid('p'), name, icon, color, isPrivate, order: state.data.projects.length });
+          }
+          document.getElementById('project-modal').classList.add('hidden');
+          saveState();
+          renderAll();
+        } else if (act === 'move-project') {
+          e.stopPropagation();
+          const dir = parseInt(actEl.dataset.dir, 10);
+          const sorted = [...state.data.projects].sort((a, b) => (a.order || 0) - (b.order || 0));
+          const idx = sorted.findIndex(p => p.id === actEl.dataset.id);
+          if (idx >= 0 && sorted[idx + dir]) {
+            const tmp = sorted[idx];
+            sorted[idx] = sorted[idx + dir];
+            sorted[idx + dir] = tmp;
+            sorted.forEach((p, i) => p.order = i);
+            saveState();
+            renderSidebar();
+          }
+        } else if (act === 'ctx-edit') {
+          hideContextMenu();
+          openDetail(actEl.dataset.type, actEl.dataset.id);
+        } else if (act === 'ctx-copy') {
+          hideContextMenu();
+          copyItemToClipboard(actEl.dataset.type, actEl.dataset.id);
+        } else if (act === 'ctx-dup') {
+          hideContextMenu();
+          const { type, id } = actEl.dataset;
+          const arr = type === 'task' ? state.data.tasks : type === 'event' ? state.data.events : state.data.notes;
+          const src = arr.find(x => x.id === id);
+          if (src) {
+            const clone = JSON.parse(JSON.stringify(src));
+            clone.id = uid(type[0]);
+            clone.title = (clone.title || '') + ' (copia)';
+            arr.push(clone);
+            saveState();
+            renderAll();
+          }
+        } else if (act === 'ctx-color') {
+          hideContextMenu();
+          const arr = actEl.dataset.type === 'task' ? state.data.tasks : state.data.events;
+          const it = arr.find(x => x.id === actEl.dataset.id);
+          if (it) { it.color = actEl.dataset.color; saveState(); renderAll(); }
+        } else if (act === 'open-search') {
+          const m = document.getElementById('search-modal');
+          m.classList.remove('hidden'); m.classList.add('flex');
+          pushAppHistory('search-modal');
+          const inp = document.getElementById('search-input');
+          inp.value = ''; inp.focus();
+          renderSearchResults('');
+        } else if (act === 'close-search') {
+          const m = document.getElementById('search-modal');
+          m.classList.add('hidden'); m.classList.remove('flex');
+        } else if (act === 'search-pick') {
+          const m = document.getElementById('search-modal');
+          m.classList.add('hidden'); m.classList.remove('flex');
+          openDetail(actEl.dataset.type, actEl.dataset.id);
+        } else if (act === 'open-sync-modal') {
+          const m = document.getElementById('sync-modal');
+          document.getElementById('fb-config-input').value = safeStorage.get(FB_CONFIG_KEY) || '';
+          updateSyncUI();
+          m.classList.remove('hidden'); m.classList.add('flex');
+          pushAppHistory('sync-modal');
+        } else if (act === 'close-sync-modal') {
+          const m = document.getElementById('sync-modal');
+          m.classList.add('hidden'); m.classList.remove('flex');
+        } else if (act === 'connect-firebase') {
+          const raw = document.getElementById('fb-config-input').value.trim();
+          try {
+            JSON.parse(raw);
+            safeStorage.set(FB_CONFIG_KEY, raw);
+            initFirebaseIfConfigured();
+            showToast('Configuración guardada');
+          } catch (err) {
+            showToast('JSON inválido');
+          }
+        } else if (act === 'firebase-login') {
+          if (fbState.auth && fbState.authMod) {
+            const prov = new fbState.authMod.GoogleAuthProvider();
+            fbState.authMod.signInWithPopup(fbState.auth, prov).catch(() => showToast('Error al iniciar sesión'));
+          }
+        } else if (act === 'firebase-logout') {
+          if (fbState.auth && fbState.authMod) fbState.authMod.signOut(fbState.auth);
+        } else if (act === 'export-json') {
+          const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'diatask-backup-' + getTodayStr() + '.json';
+          a.click(); URL.revokeObjectURL(url);
+        }
+      });
+
+      // Inputs y selects delegados
+      document.addEventListener('input', (e) => {
+        if (e.target.id === 'qa-input') updateNlpPreview();
+        else if (e.target.id === 'search-input') renderSearchResults(e.target.value);
+        else if (e.target.id === 'lf-search') { state.listFilter.search = e.target.value; renderMain(); }
+        else if (e.target.id === 'period-log-input') {
+          state.data.periodLogs[state.agendaWeekStart] = e.target.value;
+          saveState();
+        }
+      });
+
+      document.addEventListener('change', (e) => {
+        if (e.target.id === 'lf-priority') { state.listFilter.priority = e.target.value; renderMain(); }
+        else if (e.target.id === 'lf-sort') { state.listFilter.sort = e.target.value; renderMain(); }
+        else if (e.target.id === 'tf-type') { state.tagFilter.type = e.target.value; renderMain(); }
+        else if (e.target.id === 'tf-priority') { state.tagFilter.priority = e.target.value; renderMain(); }
+        else if (e.target.id === 'tf-status') { state.tagFilter.status = e.target.value; renderMain(); }
+        else if (e.target.id === 'tf-project') { state.tagFilter.projectId = e.target.value; renderMain(); }
+        else if (e.target.id === 'import-json-input' && e.target.files[0]) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (parsed && Array.isArray(parsed.tasks)) {
+                state.data = parsed;
+                saveState();
+                renderAll();
+                showToast('Respaldo importado');
+              }
+            } catch (err) { showToast('Archivo inválido'); }
+          };
+          reader.readAsText(e.target.files[0]);
+        } else if (e.target.id === 'det-image-input' && e.target.files[0]) {
+          const file = e.target.files[0];
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const maxW = 900;
+              const scale = Math.min(1, maxW / img.width);
+              canvas.width = img.width * scale;
+              canvas.height = img.height * scale;
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              const compressed = canvas.toDataURL('image/jpeg', 0.72);
+              if (state.selectedItem) {
+                const arr = state.selectedItem.type === 'task' ? state.data.tasks : state.data.notes;
+                const it = arr.find(x => x.id === state.selectedItem.id);
+                if (it) { it.image = compressed; saveState(); openDetail(state.selectedItem.type, it.id); }
+              }
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      // Enfocar barra inferior -> expandir
+      const qaInput = document.getElementById('qa-input');
+      if (qaInput) {
+        qaInput.addEventListener('focus', () => {
+          if (!state.qaExpanded) { state.qaExpanded = true; renderQuickAddUI(); }
+        });
+        qaInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitQuickAdd(); }
+        });
+      }
+
+      // Menú contextual (clic derecho)
+      document.addEventListener('contextmenu', (e) => {
+        const el = e.target.closest('[data-ctx-type]');
+        if (!el) return;
+        e.preventDefault();
+        showContextMenu(el.dataset.ctxType, el.dataset.ctxId, e.clientX, e.clientY);
+      });
+
+      // Pulsación larga en móvil para menú contextual
+      let longPressTimer = null;
+      document.addEventListener('touchstart', (e) => {
+        const el = e.target.closest('[data-ctx-type]');
+        if (!el) return;
+        const touch = e.touches[0];
+        longPressTimer = setTimeout(() => {
+          showContextMenu(el.dataset.ctxType, el.dataset.ctxId, touch.clientX, touch.clientY);
+        }, 550);
+      }, { passive: true });
+      document.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: true });
+      document.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: true });
+
+      // Drag & Drop (mover eventos y tareas entre días/horas)
+      let dragPayload = null;
+      document.addEventListener('dragstart', (e) => {
+        const el = e.target.closest('[data-drag-type]');
+        if (!el) return;
+        dragPayload = { type: el.dataset.dragType, id: el.dataset.dragId };
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      document.addEventListener('dragover', (e) => {
+        const dz = e.target.closest('[data-drop-date]');
+        if (dz && dragPayload) { e.preventDefault(); dz.classList.add('drop-over'); }
+      });
+      document.addEventListener('dragleave', (e) => {
+        const dz = e.target.closest('[data-drop-date]');
+        if (dz) dz.classList.remove('drop-over');
+      });
+      document.addEventListener('drop', (e) => {
+        const dz = e.target.closest('[data-drop-date]');
+        if (!dz || !dragPayload) return;
+        e.preventDefault();
+        dz.classList.remove('drop-over');
+        const newDate = dz.dataset.dropDate;
+        const hourEl = e.target.closest('[data-drop-hour]');
+        const newTime = hourEl ? hourEl.dataset.dropHour : (dz.dataset.dropTime === '' ? '' : null);
+
+        const arr = dragPayload.type === 'task' ? state.data.tasks : state.data.events;
+        const it = arr.find(x => x.id === dragPayload.id);
+        if (it) {
+          it.date = newDate;
+          if (dragPayload.type === 'task') it.schedule = 'planned';
+          if (newTime !== null) it.time = newTime;
+          saveState();
+          renderAll();
+          showToast('Movido a ' + formatShortDate(newDate));
+        }
+        dragPayload = null;
+      });
+
+      // Redimensionamiento Time Blocking (15 min)
+      let resizeState = null;
+      document.addEventListener('mousedown', (e) => {
+        const handle = e.target.closest('[data-resize-type]');
+        if (!handle) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const type = handle.dataset.resizeType;
+        const id = handle.dataset.resizeId;
+        const arr = type === 'task' ? state.data.tasks : state.data.events;
+        const it = arr.find(x => x.id === id);
+        if (!it) return;
+        resizeState = { item: it, startY: e.clientY, startDur: it.duration || 60 };
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (!resizeState) return;
+        const deltaMins = Math.round(((e.clientY - resizeState.startY) / 48) * 60 / 15) * 15;
+        resizeState.item.duration = Math.max(15, resizeState.startDur + deltaMins);
+        renderMain();
+      });
+      document.addEventListener('mouseup', () => {
+        if (resizeState) {
+          saveState();
+          resizeState = null;
+        }
+      });
+
+      // Atajos de teclado (Ctrl+K, Ctrl+C, Ctrl+V, ESC)
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        const typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          const m = document.getElementById('search-modal');
+          m.classList.remove('hidden'); m.classList.add('flex');
+          pushAppHistory('search-modal');
+          const inp = document.getElementById('search-input');
+          inp.value = ''; inp.focus();
+          renderSearchResults('');
+        } else if (e.key === 'Escape') {
+          hideContextMenu();
+          ['search-modal', 'project-modal', 'sync-modal'].forEach(id => {
+            const m = document.getElementById(id);
+            m?.classList.add('hidden'); m?.classList.remove('flex');
+          });
+        } else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && state.selectedItem && state.selectedItem.type !== 'note') {
+          copyItemToClipboard(state.selectedItem.type, state.selectedItem.id);
+        } else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && state.clipboard) {
+          pasteClipboardToDate(state.selectedDate || getTodayStr());
+        }
+      });
+    }
+
+    // =========================================================================
+    // 16. ARRANQUE SEGURO Y REGISTRO PWA
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadState();
+        setupEvents();
+        renderAll();
+        initFirebaseIfConfigured();
+        try {
+          history.replaceState({ app: 'diatask', root: true }, '');
+          window.addEventListener('popstate', handlePopState);
+        } catch (e) {}
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (err) {
+        console.error('Error iniciando DiaTask:', err);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
